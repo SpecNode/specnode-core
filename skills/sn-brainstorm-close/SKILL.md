@@ -1,11 +1,11 @@
 ---
-name: sn:wordpress-validate
-description: Validate WordPress code against WPP/WPT rules, WPCS patterns, security, and i18n completeness
-argument-hint: "[project-directory]"
-allowed-tools: Read, Bash, Glob, Grep
+name: sn:brainstorm-close
+description: Consolidate brainstorm workspace into self-contained REPORT.md and close the session
+argument-hint: "<name>"
+allowed-tools: Read, Write, Bash, Glob, Grep
 ---
 
-Load and execute the SpecNode command specification at `commands/sn/wordpress/5-validate.md`.
+Load and execute the SpecNode command specification at `commands/sn/brainstorm/13-close.md`.
 
 Read the full command spec, then follow all instructions exactly:
 - Respect all `<context>`, `<inheritance>`, and `<execution_context>` sections
