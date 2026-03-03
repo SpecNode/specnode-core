@@ -1,11 +1,11 @@
 ---
-name: sn:shopify-validate
-description: Validate a Shopify theme against OS 2.0 rules, Liquid patterns, performance, and accessibility
-argument-hint: "[theme-directory]"
-allowed-tools: Read, Bash, Glob, Grep
+name: sn:brainstorm-decide
+description: Create a decision record (mini-ADR) capturing brainstorm reasoning
+argument-hint: "<name> <decision-topic>"
+allowed-tools: Read, Write, Bash, Glob, Grep
 ---
 
-Load and execute the SpecNode command specification at `commands/sn/shopify/5-validate.md`.
+Load and execute the SpecNode command specification at `commands/sn/brainstorm/11-decide.md`.
 
 Read the full command spec, then follow all instructions exactly:
 - Respect all `<context>`, `<inheritance>`, and `<execution_context>` sections
