@@ -1,12 +1,33 @@
 {
   "name": "specnode",
   "version": "1.0.0",
-  "description": "SpecNode: Deterministic state engine for complex operations",
+  "description": "SpecNode: Deterministic AI orchestrator — from spec to validated commit",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
     "sn": "./dist/cli/index.js"
   },
+  "keywords": ["ai", "orchestrator", "cli", "typescript", "code-generation", "specnode"],
+  "author": "SpecNode",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SpecNode/specnode.git"
+  },
+  "homepage": "https://github.com/SpecNode/specnode",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "commands",
+    "skills",
+    "agents",
+    "specnode"
+  ],
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
