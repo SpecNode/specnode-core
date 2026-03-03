@@ -1,0 +1,45 @@
+{
+  "name": "specnode",
+  "version": "1.0.0",
+  "description": "SpecNode: Deterministic state engine for complex operations",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "sn": "./dist/cli/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "start": "node dist/cli/index.js"
+  },
+  "optionalDependencies": {
+    "@lancedb/lancedb-win32-x64-msvc": "0.17.0"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.46",
+    "@ai-sdk/google": "^3.0.30",
+    "@ai-sdk/openai": "^3.0.30",
+    "@lancedb/lancedb": "0.17.0",
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "ai": "^6.0.97",
+    "better-sqlite3": "^12.6.2",
+    "bottleneck": "^2.19.5",
+    "chalk": "^5.4.1",
+    "cli-table3": "^0.6.5",
+    "commander": "^14.0.0",
+    "dotenv": "^17.3.1",
+    "enquirer": "^2.4.1",
+    "globby": "^16.1.1",
+    "ink": "^6.8.0",
+    "js-tiktoken": "^1.0.21",
+    "js-yaml": "^4.1.1",
+    "mdast-util-from-markdown": "^2.0.3",
+    "ollama-ai-provider": "^1.2.0",
+    "p-limit": "^7.3.0",
+    "react": "^19.2.4",
+    "tree-kill": "^1.2.2",
+    "ts-morph": "^27.0.2",
+    "unist-util-visit": "^5.1.0",
+    "zod": "^3.25.76"
+  }
+}
