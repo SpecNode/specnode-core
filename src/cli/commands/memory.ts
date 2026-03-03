@@ -390,7 +390,7 @@ export default function memory(program: Command): void {
 
       // Scan files
       const planningDir = join(process.cwd(), '.planning');
-      const srcDir = join(process.cwd(), 'src');
+      const srcDir = join(process.cwd(), 'packages', 'core', 'src');
       const planningFiles = await scanPlanningFiles(planningDir);
       const sourceFiles = await scanSourceFiles(srcDir);
       console.log(`Scanning: ${planningFiles.length} planning files, ${sourceFiles.length} source files`);

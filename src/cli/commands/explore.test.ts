@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 describe('sn explore', () => {
   // Note: We test explore.ts through source inspection rather than import
   // because ink's react-reconciler has React version conflicts in vitest.
-  const source = readFileSync('src/cli/commands/explore.ts', 'utf-8');
+  const source = readFileSync('packages/core/src/cli/commands/explore.ts', 'utf-8');
 
   it('exports a default function that registers "explore" command', () => {
     expect(source).toContain("export default function explore");

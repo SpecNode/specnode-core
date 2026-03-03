@@ -66,28 +66,28 @@ describe('SUITABILITY_MODEL_MAP', () => {
 
 describe('extractSuitability', () => {
   it('extracts BEST_REASONING from discuss command spec', () => {
-    const result = extractSuitability('commands/sn/phase/1-discuss.md');
+    const result = extractSuitability('packages/core/commands/sn/phase/1-discuss.md');
     expect(result).toBe('BEST_REASONING');
   });
 
   it('extracts BEST_EXECUTION from execute command spec', () => {
-    const result = extractSuitability('commands/sn/phase/7-execute.md');
+    const result = extractSuitability('packages/core/commands/sn/phase/7-execute.md');
     expect(result).toBe('BEST_EXECUTION');
   });
 
   it('extracts FASTEST from yolo command spec', () => {
-    const result = extractSuitability('commands/sn/phase/10-yolo.md');
+    const result = extractSuitability('packages/core/commands/sn/phase/10-yolo.md');
     expect(result).toBe('FASTEST');
   });
 
   it('extracts FASTEST from transition command spec', () => {
-    const result = extractSuitability('commands/sn/phase/9-transition.md');
+    const result = extractSuitability('packages/core/commands/sn/phase/9-transition.md');
     expect(result).toBe('FASTEST');
   });
 
   it('returns undefined for non-existent file', () => {
     // [H:C3-4] Does not throw — returns undefined gracefully
-    const result = extractSuitability('commands/sn/phase/nonexistent.md');
+    const result = extractSuitability('packages/core/commands/sn/phase/nonexistent.md');
     expect(result).toBeUndefined();
   });
 });

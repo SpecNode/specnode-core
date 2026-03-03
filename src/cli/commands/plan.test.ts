@@ -192,7 +192,7 @@ describe('UnderspecifiedContextError handling', () => {
 // ---------------------------------------------------------------------------
 
 describe('plan — MCP bootstrap', () => {
-  const planSourcePath = join(process.cwd(), 'src', 'cli', 'commands', 'phase', 'plan.ts');
+  const planSourcePath = join(process.cwd(), 'packages', 'core', 'src', 'cli', 'commands', 'phase', 'plan.ts');
   let source: string;
 
   beforeEach(async () => {

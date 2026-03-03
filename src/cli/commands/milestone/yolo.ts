@@ -95,12 +95,12 @@ export interface PhaseModelAssignment {
 
 /** The 6-step Phase YOLO pipeline command spec paths (discuss through execute). */
 const PHASE_PIPELINE_SPECS = [
-  'commands/sn/phase/1-discuss.md',
-  'commands/sn/phase/3-research.md',
-  'commands/sn/phase/4-plan.md',
-  'commands/sn/phase/5-assess-plan.md',
-  'commands/sn/phase/6-freeze-plan.md',
-  'commands/sn/phase/7-execute.md',
+  'packages/core/commands/sn/phase/1-discuss.md',
+  'packages/core/commands/sn/phase/3-research.md',
+  'packages/core/commands/sn/phase/4-plan.md',
+  'packages/core/commands/sn/phase/5-assess-plan.md',
+  'packages/core/commands/sn/phase/6-freeze-plan.md',
+  'packages/core/commands/sn/phase/7-execute.md',
 ];
 
 /** SUITABILITY tier ordering — higher index = more demanding. [H:C1-1] Removed STRATEGIC_PLANNER (not a SUITABILITY value). */
