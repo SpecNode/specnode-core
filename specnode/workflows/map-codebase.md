@@ -1,0 +1,103 @@
+---
+name: map-codebase
+version: 1.0.0
+description: "Orchestrates parallel codebase analysis across concern domains via mapper coordinator"
+triggered-by: sn:project:map
+pulse: true
+budget-sensitivity: standard
+agents:
+  - sn-codebase-mapper
+---
+
+## <purpose>
+  Produce structured codebase analysis documents that planning agents can reference. The mapper coordinator handles dynamic segmentation and parallel worker dispatch — this workflow handles the orchestration shell: pre-flight checks, coordinator spawn, artifact verification, and commit.
+</purpose>
+
+## <contract>
+  RECEIVES: {
+    arguments: "$ARGUMENTS (none expected)",
+    flags: ["--focus: 'all' | 'tech' | 'arch' | 'quality' — narrows analysis scope"],
+    state: "@.planning/STATE.md",
+    context: ["@.planning/PROJECT.md"],
+    inheritance: "Project constraints"
+  }
+
+  RETURNS: {
+    success: "MAPPING_COMPLETE",
+    failure: "FAILED(mapping, reason)",
+    drift: "DRIFT_DETECTED(intent_delta, details)",
+    partial: "CHECKPOINT(details)"
+  }
+
+  PRODUCES: [
+    ".planning/codebase/STACK.md",
+    ".planning/codebase/ARCHITECTURE.md",
+    ".planning/codebase/CONVENTIONS.md",
+    ".planning/codebase/TESTING.md",
+    ".planning/codebase/CONCERNS.md",
+    ".planning/codebase/STRUCTURE.md"
+  ]
+</contract>
+
+## <context_load>
+  PROJECT:    ["@.planning/PROJECT.md"]
+  PHASE:      []
+  REFERENCES: []
+  AGENTS:     ["@agents/sn-codebase-mapper.md"]
+</context_load>
+
+## <process>
+  ### Phase A — Mapping
+  <!-- Condition: always -->
+
+  1. SPAWN: @agents/sn-codebase-mapper.md
+     MODEL: balanced
+     INPUT: {
+       objective: "Map codebase across specified focus areas",
+       files_to_read: [],
+       constraints: "from inheritance",
+       focus: "{--focus value or 'all'}"
+     }
+     AWAIT: SWARM_SUCCESS | SWARM_PARTIAL | SWARM_FAILED
+
+  2. BRANCH:
+     - IF SWARM_FAILED: RETURN FAILED(mapping, "Codebase mapping failed — see coordinator errors")
+     - IF SWARM_PARTIAL: continue (partial results are still valuable)
+     - IF SWARM_SUCCESS: continue
+
+  ### Phase B — Verification
+  <!-- Condition: always -->
+
+  3. VALIDATE: Check that expected output documents exist in .planning/codebase/.
+     - IF missing critical documents: RETURN FAILED(mapping, "Missing output documents")
+     - IF all present: continue
+
+  4. RETURN MAPPING_COMPLETE
+</process>
+
+## <telemetry_hooks>
+  ON_PHASE_START:    "emit(RUN_ID, PHASE_ID, 'started', timestamp)"
+  ON_STEP_START:     "emit(RUN_ID, STEP_ID, 'running', agent_id)"
+  ON_STEP_FAIL:      "emit(RUN_ID, STEP_ID, 'failed', error_code)"
+  ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', drift_score)"
+</telemetry_hooks>
+
+## <error_protocol>
+  PHASE_A_FAILURE: {
+    trigger: "Coordinator returns SWARM_FAILED",
+    action: "RETURN FAILED(mapping, reason)",
+    rollback: "Delete partial .planning/codebase/ contents"
+  }
+
+  GLOBAL_TIMEOUT: {
+    trigger: "Large codebase causes timeout",
+    action: "Snapshot to .planning/debug/map-codebase-timeout.md. RETURN FAILED(timeout, reason)",
+    rollback: "Preserve completed segment outputs"
+  }
+</error_protocol>
+
+## <success_criteria>
+  - [ ] All focus-requested documents exist in .planning/codebase/
+  - [ ] Documents contain substantiated findings with file citations
+  - [ ] Return value matches declared RETURNS
+</success_criteria>

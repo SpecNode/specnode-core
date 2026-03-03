@@ -1,0 +1,43 @@
+{
+  "_spn_metadata": {
+    "name": "config",
+    "version": "1.0.0",
+    "description": "Default project configuration — model profile, workflow toggles, runtime settings",
+    "type": "project",
+    "output-path": ".specnode/config.json",
+    "produced-by": "sn:project:new",
+    "consumed-by": ["sn:project:settings", "sn:util:profile", "sn-planner", "sn-executor", "runtime"],
+    "completeness": [
+      "File exists at .specnode/config.json",
+      "Valid JSON (parseable without errors)",
+      "model_profile is one of: quality | balanced | budget",
+      "All boolean toggles are explicitly true or false (not null, not missing)",
+      "No _spn_metadata keys are missing"
+    ],
+    "quality_signals": {
+      "model_profile": {
+        "GOOD": "balanced",
+        "BAD": "auto",
+        "WHY": "Profile must map to a known tier configuration. Unknown values break LLMRouter model resolution."
+      },
+      "peer_review": {
+        "GOOD": "{ \"enabled\": true, \"max_rounds\": 3, \"critic_model\": null }",
+        "BAD": "{ \"enabled\": \"yes\" }",
+        "WHY": "Boolean toggles must be boolean. String booleans cause silent type coercion bugs in conditionals."
+      }
+    }
+  },
+  "model_profile": "balanced",
+  "skip_research": false,
+  "auto_commit": true,
+  "peer_review": {
+    "enabled": true,
+    "max_rounds": 3,
+    "critic_model": null
+  },
+  "mcp_servers": {},
+  "context_compression": {
+    "enabled": true,
+    "vector_store_path": ".specnode/vector/"
+  }
+}
