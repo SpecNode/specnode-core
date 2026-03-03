@@ -55,6 +55,12 @@ agents:
 </context_load>
 
 ## <process>
+  <!-- OPTIONAL PRE-STEP: Sanity Check
+       For phases introducing major new features, consider running
+       /sn:sanity-check on each significant feature before planning.
+       This is advisory, not a gate — the planner may skip it.
+       See: @specnode/workflows/sanity-check.md -->
+
   ### Phase A.0 — Enrichment Pre-computation
   <!-- Condition: if NOT --skip-research AND no existing {N}-RESEARCH.md -->
 
