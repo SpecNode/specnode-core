@@ -63,6 +63,14 @@ async function maybeSync(thisCommand: Command, actionCommand: Command): Promise<
 // Load commands dynamically
 await dynamicCommandLoader(program);
 
+// Discover and load extension modules (non-fatal if none found)
+try {
+  const { loadModules } = await import('./module-loader-hook.js');
+  await loadModules(program);
+} catch {
+  // Module loading is non-fatal — core continues without modules
+}
+
 // Register staleness-check pre-hook AFTER commands are loaded
 program.hook('preAction', maybeSync);
 

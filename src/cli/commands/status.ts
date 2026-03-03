@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from 'fs';
 import { StateManager } from '../../core/StateManager.js';
 import { LifecycleManager } from '../../core/lifecycle/LifecycleManager.js';
 import { RoadmapParser } from '../../core/explorer/RoadmapParser.js';
+import { ModuleRegistry } from '../../core/extensions/ModuleRegistry.js';
 import {
   LIFECYCLE_MODES,
   MODE_DISPLAY_NAMES,
@@ -217,6 +218,14 @@ export default function status(program: Command): void {
             open_bugs: bugCount,
             skipped_count: lm.getSkippedModes().length,
             phases: phasesArray,
+            loadedModules: ModuleRegistry.getInstance().getModules().map(m => ({
+              name: m.name,
+              displayName: m.displayName,
+              tier: m.tier,
+              version: m.version,
+              status: m.status,
+              ...(m.error ? { error: m.error } : {}),
+            })),
           };
           console.log(JSON.stringify(jsonOutput, null, 2));
           sm.close();

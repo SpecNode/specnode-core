@@ -1,7 +1,8 @@
 import { join } from 'node:path';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import type { ProjectSnapshot, PhaseInfo, MilestoneInfo, ActivityEntry, AgentRunInfo, MoaRunInfo, SkillEntry } from './types.js';
 import type { StateManager } from '../StateManager.js';
+import { ExtensionRegistry } from '../extensions/ExtensionRegistry.js';
 import type { MapperEngine } from '../mapper/MapperEngine.js';
 import type { RepomapEntry, SymbolInfo } from '../mapper/types.js';
 import { RoadmapParser } from './RoadmapParser.js';
@@ -252,22 +253,53 @@ export class DataLoader {
 
   loadSkills(): SkillEntry[] {
     try {
-      const skillsDir = join(this.projectRoot, 'skills');
-      const dirs = readdirSync(skillsDir, { withFileTypes: true })
-        .filter(d => d.isDirectory() && d.name.startsWith('sn-'));
+      // Collect skill directories: registered module paths + core defaults
+      const skillDirs: string[] = [];
+
+      // 1. Add module-registered skill paths from ExtensionRegistry
+      // [H:38-3] No try/catch needed — getInstance() always returns a valid instance
+      // (creates new one if null). It cannot throw.
+      const registeredPaths = ExtensionRegistry.getInstance().getSkillPaths();
+      skillDirs.push(...registeredPaths);
+
+      // 2. Add core default paths (monorepo layout first, then standalone)
+      const monorepoSkillsDir = join(this.projectRoot, 'packages', 'core', 'skills');
+      const standaloneSkillsDir = join(this.projectRoot, 'skills');
+
+      if (existsSync(monorepoSkillsDir)) {
+        skillDirs.push(monorepoSkillsDir);
+      } else if (existsSync(standaloneSkillsDir)) {
+        skillDirs.push(standaloneSkillsDir);
+      }
+
+      // 3. Scan all skill directories and collect entries
       const skills: SkillEntry[] = [];
-      for (const dir of dirs) {
+      const seen = new Set<string>(); // deduplicate by skill name
+
+      for (const skillsDir of skillDirs) {
+        if (!existsSync(skillsDir)) continue;
         try {
-          const skillPath = join(skillsDir, dir.name, 'SKILL.md');
-          const content = readFileSync(skillPath, 'utf-8');
-          const name = dir.name.replace(/^sn-/, '');
-          const descMatch = content.match(/description:\s*(.+)/i) || content.match(/^#+\s*(.+)/m);
-          const description = descMatch ? descMatch[1].trim().replace(/^['"]|['"]$/g, '') : name;
-          skills.push({ name, description });
+          const dirs = readdirSync(skillsDir, { withFileTypes: true })
+            .filter(d => d.isDirectory() && d.name.startsWith('sn-'));
+          for (const dir of dirs) {
+            const name = dir.name.replace(/^sn-/, '');
+            if (seen.has(name)) continue; // skip duplicates
+            try {
+              const skillPath = join(skillsDir, dir.name, 'SKILL.md');
+              const content = readFileSync(skillPath, 'utf-8');
+              const descMatch = content.match(/description:\s*(.+)/i) || content.match(/^#+\s*(.+)/m);
+              const description = descMatch ? descMatch[1].trim().replace(/^['"]|['"]$/g, '') : name;
+              skills.push({ name, description });
+              seen.add(name);
+            } catch {
+              // skip unreadable skill files
+            }
+          }
         } catch {
-          // skip unreadable skill files
+          // skip unreadable directories
         }
       }
+
       skills.sort((a, b) => a.name.localeCompare(b.name));
       return skills;
     } catch {
