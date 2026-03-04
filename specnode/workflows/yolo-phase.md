@@ -67,6 +67,15 @@ agents: []
 </context_load>
 
 ## <process>
+  <!-- Session Learning: Reset — @specnode/references/session-learning.md -->
+  <!-- YOLO pipeline is a phase boundary per SL-4.
+       RESET .planning/session-learnings.json: new session_id, clear issues array.
+       Preserve learned patterns from prior session for cross-session analysis. -->
+  <!-- Session Learning: Check — @specnode/references/session-learning.md -->
+  <!-- READ .planning/session-learnings.json (if exists).
+       If any pattern has occurrences >= 2 and injected == false:
+         Inject <session_warning> into agent INPUT context per SL-3.
+         Set injected = true in session-learnings.json. -->
   ### Phase A — Pipeline Definition
   <!-- Condition: always -->
 
@@ -222,6 +231,12 @@ agents: []
      - IF aborted: already returned in Phase B step d.
 
   6. RETURN result to command spec for final display.
+  <!-- Session Learning: Update — @specnode/references/session-learning.md -->
+  <!-- After agent return, check findings against session-learnings.json patterns.
+       If match: increment occurrences, update last_seen per SL-PATTERN-1.
+       If new: add entry with occurrences=1.
+       Write updated session-learnings.json. -->
+
 </process>
 
 ## <telemetry_hooks>

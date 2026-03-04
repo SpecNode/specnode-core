@@ -67,6 +67,11 @@ agents:
 </preflight>
 
 ## <process>
+  <!-- Session Learning: Check — @specnode/references/session-learning.md -->
+  <!-- READ .planning/session-learnings.json (if exists).
+       If any pattern has occurrences >= 2 and injected == false:
+         Inject <session_warning> into agent INPUT context per SL-3.
+         Set injected = true in session-learnings.json. -->
   ### Phase A — Context & Plan Resolution
   <!-- Condition: always -->
 
@@ -133,6 +138,12 @@ agents:
        GOTO: Step 4 (Phase B — Freeze with feedback)
      - IF FREEZE_ISSUES AND iteration_count >= 2:
        RETURN FAILED(freeze, "Unresolved issues after 2 iterations: {critical_count} CRITICAL, {major_count} MAJOR remaining")
+
+  <!-- Session Learning: Update — @specnode/references/session-learning.md -->
+  <!-- After agent return, check findings against session-learnings.json patterns.
+       If match: increment occurrences, update last_seen per SL-PATTERN-1.
+       If new: add entry with occurrences=1.
+       Write updated session-learnings.json. -->
 
 </process>
 

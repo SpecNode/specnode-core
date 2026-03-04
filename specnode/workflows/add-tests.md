@@ -45,6 +45,11 @@ agents:
 </context_load>
 
 ## <process>
+  <!-- Session Learning: Check — @specnode/references/session-learning.md -->
+  <!-- READ .planning/session-learnings.json (if exists).
+       If any pattern has occurrences >= 2 and injected == false:
+         Inject <session_warning> into agent INPUT context per SL-3.
+         Set injected = true in session-learnings.json. -->
   ### Phase A — Framework Detection
   <!-- Condition: always -->
 
@@ -91,6 +96,12 @@ agents:
      - Record pass/fail counts
      - IF all pass: RETURN TESTS_WRITTEN(count, pass, 0)
      - IF some fail: RETURN TESTS_WRITTEN_WITH_FAILURES(count, pass, fail)
+  <!-- Session Learning: Update — @specnode/references/session-learning.md -->
+  <!-- After agent return, check findings against session-learnings.json patterns.
+       If match: increment occurrences, update last_seen per SL-PATTERN-1.
+       If new: add entry with occurrences=1.
+       Write updated session-learnings.json. -->
+
 </process>
 
 ## <telemetry_hooks>
