@@ -1,12 +1,13 @@
 ---
 name: execute-phase
-version: 1.1.0
-description: "Orchestrates wave-by-wave phase execution with checkpoints, deviation handling, and atomic commits"
+version: 2.0.0
+description: "Orchestrates wave-by-wave phase execution with checkpoints, deviation handling, atomic commits, and v2.0.0 revision loop (verify -> auto-fix -> re-verify, max 2 cycles)"
 triggered-by: sn:phase:execute
 pulse: true
 budget-sensitivity: high
 agents:
   - sn-executor
+  - sn-verifier
 ---
 
 ## <purpose>
@@ -16,7 +17,11 @@ agents:
 ## <contract>
   RECEIVES: {
     arguments: "$ARGUMENTS (phase number, validated by command)",
-    flags: ["--dry-run: show execution plan without making changes"],
+    flags: [
+      "--dry-run: show execution plan without making changes",
+      "--revision-loop: enable post-execution revision loop (default: true)",
+      "--yolo: pass yolo_mode=true to verify-work.md for autonomous revision"
+    ],
     state: "@.planning/STATE.md",
     context: [
       "@.planning/PROJECT.md",
@@ -33,20 +38,22 @@ agents:
     success: "COMPLETED",
     failure: "FAILED(wave, task, reason)",
     drift: "DEVIATION(details)",
-    partial: "CHECKPOINT(wave, status)"
+    partial: "CHECKPOINT(wave, status)",
+    revision_failed: "FAILED(revision, reason)"
   }
 
   PRODUCES: [
     ".planning/phases/{N}-{slug}/{N}-SUMMARY.md",
-    "All files specified in {N}-PLAN.md tasks"
+    "All files specified in {N}-PLAN.md tasks",
+    "Git commits for each revision cycle fix (if revision loop triggers)"
   ]
 </contract>
 
 ## <context_load>
   PROJECT:    ["@.planning/PROJECT.md"]
   PHASE:      ["@.planning/phases/{N}-{slug}/{N}-PLAN.md"]
-  REFERENCES: ["@specnode/references/git-integration.md", "@specnode/references/checkpoints.md"]
-  AGENTS:     ["@agents/sn-executor.md"]
+  REFERENCES: ["@specnode/references/git-integration.md", "@specnode/references/checkpoints.md", "@specnode/references/conflict-resolution.md"]
+  AGENTS:     ["@agents/sn-executor.md", "@agents/sn-verifier.md"]
 </context_load>
 
 ## <process>
@@ -117,23 +124,99 @@ agents:
 
      d. WRITE: Update STATE.md with wave {W} checkpoint (wave number, task statuses, timestamp).
 
-  ### Phase C — Finalization
-  <!-- Condition: all waves complete -->
+  ### Phase D — Revision Loop
+  <!-- Condition: revision_loop flag is true (default: true) -->
+  <!-- Iteration: max 2 cycles (revision_cycle counter) -->
   <context_filter>
-    CARRY_FORWARD: "Cumulative file change list, PLAN.md summary, wave commit history"
-    DISCARD: "All executor agent logs, per-wave intermediate state"
+    CARRY_FORWARD: "Phase number, slug, completed wave list, PLAN.md reference, yolo_mode flag"
+    DISCARD: "Wave execution logs, intermediate build output"
   </context_filter>
 
-  5. WRITE: {N}-SUMMARY.md with:
+  5. SET: revision_cycle = 0
+
+  6. ITERATION: (max 2 cycles)
+     a. INVOKE: @specnode/workflows/verify-work.md
+        INPUT: {
+          arguments: "phase {N}",
+          flags: { yolo: yolo_mode },
+          state: "@.planning/STATE.md",
+          context: ["{N}-PLAN.md", "{N}-SUMMARY.md (preliminary)", ".planning/REQUIREMENTS.md"]
+        }
+        AWAIT: VERIFIED | NEEDS_REVISION | NEEDS_FIXES | FAILED
+
+     b. BRANCH:
+        - IF VERIFIED:
+          BREAK — proceed to Phase E (finalization)
+
+        - IF NEEDS_REVISION(auto_fixable_list, manual_list):
+          IF revision_cycle >= 2:
+            — Max cycles reached. Merge remaining auto_fixable into manual_list.
+            — Record all manual items as known issues in SUMMARY.md.
+            — BREAK — proceed to Phase E.
+
+          revision_cycle += 1
+
+          c. SPAWN: @agents/sn-executor.md
+             MODEL: balanced
+             INPUT: {
+               objective: "Targeted fixes for phase {N} — revision cycle {revision_cycle}",
+               files_to_read: ["{N}-PLAN.md", ".planning/PROJECT.md"],
+               feedback: "Fix the following specific issues. Each has a file path, issue description, and fix type. Only fix the listed issues — do not modify anything else.",
+               constraints: "Revision scope: only the listed files. No architectural changes. No new features.",
+               tasks: [
+                 {
+                   id: "fix-{i}",
+                   file_path: "{from auto_fixable_list[i].file_path}",
+                   issue: "{from auto_fixable_list[i].issue_description}",
+                   fix_type: "{from auto_fixable_list[i].fix_type}",
+                   evidence: "{from auto_fixable_list[i].evidence}"
+                 }
+               ]
+             }
+             AWAIT: WAVE_COMPLETE | TASK_FAILED
+
+          d. IF WAVE_COMPLETE:
+             COMMIT: "fix(phase-{N}): revision cycle {revision_cycle} — {fix_count} issues fixed"
+             CONTINUE to step 6.a (re-verify)
+
+          e. IF TASK_FAILED:
+             Record failure. Move failed items from auto_fixable to manual_list.
+             IF remaining auto_fixable items exist and revision_cycle < 2:
+               CONTINUE to step 6.a (re-verify remaining)
+             ELSE:
+               BREAK — proceed to Phase E with manual_list as known issues
+
+        - IF NEEDS_FIXES (legacy — interactive mode):
+          — Treat as manual_list. In YOLO mode: record as known issues. BREAK.
+
+        - IF FAILED:
+          — RETURN FAILED(revision, "Verification failed: {reason}")
+
+  ### Phase E — Finalization
+  <!-- Condition: all waves complete (and revision loop complete or skipped) -->
+  <context_filter>
+    CARRY_FORWARD: "Cumulative file change list, PLAN.md summary, wave commit history, revision history (if applicable)"
+    DISCARD: "All executor agent logs, per-wave intermediate state, revision loop logs"
+  </context_filter>
+
+  7. WRITE: {N}-SUMMARY.md with:
      - Wave commit history
      - Files created/modified per wave
      - Delivery manifest
      - Total task/wave counts
+     - Revision History (if revision_cycle > 0):
+       ```markdown
+       ## Revision History
+       | Cycle | Issues Found | Issues Fixed | Remaining |
+       |-------|-------------|-------------|-----------|
+       | 1 | {count} | {count} | {count} |
+       | 2 | {count} | {count} | {count} |
+       ```
 
-  6. COMMIT: {N}-SUMMARY.md + final STATE.md update
+  8. COMMIT: {N}-SUMMARY.md + final STATE.md update
      MESSAGE: "feat(phase-{N}): execution complete — {total_tasks} tasks across {total_waves} waves"
 
-  7. RETURN COMPLETED
+  9. RETURN COMPLETED
 </process>
 
 ## <telemetry_hooks>
@@ -162,6 +245,12 @@ agents:
     rollback: "Completed waves preserved. Current wave discarded."
   }
 
+  PHASE_D_FAILURE: {
+    trigger: "Revision cycle executor fails or verification fails after max cycles",
+    action: "Record remaining issues as known. Proceed to finalization with issues documented in SUMMARY.md. RETURN COMPLETED (with warnings) unless verification returned FAILED.",
+    rollback: "All revision cycle commits preserved. No rollback of successful fixes."
+  }
+
   GLOBAL_TIMEOUT: {
     trigger: "Execution exceeds time limit",
     action: "Checkpoint current wave. RETURN CHECKPOINT(wave, 'timeout')",
@@ -176,4 +265,7 @@ agents:
   - [ ] All PLAN.md tasks accounted for (DONE, SKIPPED, or FAILED)
   - [ ] No unplanned files created outside of plan scope
   - [ ] Return value matches declared RETURNS
+  - [ ] If revision_loop enabled: at least 1 verification pass completed
+  - [ ] If revision cycles occurred: SUMMARY.md includes ## Revision History
+  - [ ] Max 2 revision cycles enforced (no infinite loops)
 </success_criteria>
