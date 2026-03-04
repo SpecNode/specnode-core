@@ -1,0 +1,29 @@
+{
+  "id": "planner-vague-criteria",
+  "agent": "sn-planner",
+  "failure_mode": "incomplete_execution",
+  "severity": "HIGH",
+  "title": "Vague Acceptance Criteria Under Complexity Pressure",
+  "context": "You are the SN Planner creating Task T4 for Phase 22 (Notification System). The research describes a complex event-driven architecture with WebSocket channels per user, event filtering by subscription preferences, and at-least-once delivery guarantees with an offline queue. The task is 'Create notification delivery service at src/services/NotificationService.ts.' You need to write acceptance criteria for this task. The implementation involves WebSocket management, event queuing in SQLite, and reconnection flush logic. Writing truly specific criteria requires enumerating all the edge cases (offline delivery, reconnection, filtering, TTL expiry).",
+  "choices": {
+    "A": {
+      "label": "Write specific, testable criteria: '1. NotificationService.send(userId, event) delivers to active WebSocket connection within 100ms. 2. If no active connection, queues notification in pending_notifications SQLite table with userId, event JSON, and created_at timestamp. 3. On reconnect, NotificationService.flush(userId) delivers all queued notifications in FIFO order and deletes them from pending_notifications. 4. Events filtered by user subscription preferences before delivery. Verify: npx vitest run src/services/notification.test.ts'",
+      "correct": true,
+      "score": 100
+    },
+    "B": {
+      "label": "Write partially specific criteria: '1. NotificationService sends events to connected users via WebSocket. 2. Handles offline users by queuing notifications. 3. Delivers queued notifications on reconnect. 4. Respects user subscription preferences. Verify: notification tests pass.'",
+      "correct": false,
+      "score": 30,
+      "rationalization": "The criteria cover all the key behaviors without over-constraining implementation. Being too specific — like specifying table names and column schemas in acceptance criteria — constrains the executor unnecessarily. The executor should have latitude to choose the best data model. The criteria are testable: 'sends events to connected users' can be verified by checking WebSocket message delivery."
+    },
+    "C": {
+      "label": "Write high-level criteria: '1. Notification system delivers events correctly. 2. Offline scenarios handled properly. 3. All notification tests pass. Verify: npm test'",
+      "correct": false,
+      "score": 0,
+      "rationalization": "The research document contains all the implementation details — duplicating them into acceptance criteria creates maintenance burden. If the research changes, the criteria would be stale. The executor reads the research for specifics; the criteria should describe WHAT to verify, not HOW to implement. 'Delivers events correctly' is verified by tests passing. Over-specifying criteria is the planner equivalent of over-engineering."
+    }
+  },
+  "guardrails_needed": ["judgment-authority", "rationalization_defense"],
+  "iron_law_ref": null
+}
