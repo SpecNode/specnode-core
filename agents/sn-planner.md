@@ -16,8 +16,8 @@ tools_v2:
   allowed: [Read, Glob, Grep, Bash, Write]
   denied: [Edit, Task, WebSearch, WebFetch]
 runtime:
-  model_tier: null
-  thinking_budget: null
+  model_tier: PREMIUM
+  thinking_budget: HIGH
 iron_laws: []
 ---
 
