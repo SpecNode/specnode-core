@@ -1,7 +1,7 @@
 ---
 name: sn:phase-freeze-plan
 cli: sn phase freeze-plan
-version: 1.1.0
+version: 2.0.0
 description: Freeze hardened plan into deterministic machine specification
 scope: PHASE
 argument-hint: "<phase-number>"
@@ -11,6 +11,9 @@ allowed-tools:
   - Bash
   - Glob
   - Grep
+agents:
+  - sn-spec-freezer
+  - sn-freeze-checker
 ---
 
 ## <intent>
@@ -38,10 +41,13 @@ allowed-tools:
 </inheritance>
 
 ## <execution_context>
-  WORKFLOWS: []
+  WORKFLOWS: [
+    "@specnode/workflows/freeze-plan.md"
+  ]
   TEMPLATES: []
-  REFERENCES: []
-  <!-- Fully frozen. The freezing process itself must be deterministic. -->
+  REFERENCES: [
+    "@specnode/references/agent-handoff-protocol.md"
+  ]
 </execution_context>
 
 ## <context>
@@ -76,123 +82,41 @@ allowed-tools:
      If (d) found: warn same, freeze single plan.
      If none found: "No plan for phase {N}." — exit.
 
-  3. Read source plan fully.
+  3. Read source plan fully (to verify it's non-empty and well-formed).
 
-  4. Read codebase context needed for freezing:
-     - Current file tree (relevant directories)
-     - Existing file contents for files the plan modifies
-     - Import patterns, naming conventions from codebase
+  ### Workflow Delegation
 
-  ### Frozen Steps — Freeze Each Task
+  4. DELEGATE: @specnode/workflows/freeze-plan.md
+     <!-- Workflow handles:
+          - SPAWN sn-spec-freezer to transform plan into PLAN-FROZEN.md
+          - SPAWN sn-freeze-checker to validate the frozen spec
+          - Iteration loop: max 2 passes between freezer and checker
+          - Returns: FREEZE_COMPLETE | FAILED(freeze, reason) | BLOCKED(reason)
 
-  5. For each mini plan (from hardened file split or from individual plan files),
-     produce frozen specifications for all tasks within it:
-     - Each mini plan becomes a wave group in the frozen spec
-     - Wave numbering follows the mini plan's `wave:` frontmatter value
-     - Mini plans sharing the same wave value can be parallelized
-     - For single-plan sources, treat the whole plan as one wave group
+          Freezer reads:
+          - Plan source (from step 2 priority cascade)
+          - Codebase files (for exact content in frozen specs)
+          - PROJECT.md (for conventions and constraints)
 
-     For each task within a mini plan, produce a frozen specification:
+          Checker validates:
+          - Zero TODO/TBD/FIXME markers
+          - All file paths verified via filesystem
+          - All code blocks are literal (no pseudocode)
+          - All validation commands are executable -->
 
-     **5a. File Operations — make exact:**
-     - "Create {file}" → specify full path, exact initial content (not pseudocode)
-     - "Modify {file}" → specify exact `old_string` and `new_string` for Edit tool
-     - "Delete {file}" → specify exact path
+  5. BRANCH on workflow return:
+     - IF FREEZE_COMPLETE: continue to step 6
+     - IF BLOCKED(reason): display reason, exit
+     - IF FAILED(freeze, reason): display reason with resume instructions, exit
 
-     **5b. Code Patterns — make literal:**
-     - "Add a function that..." → write the exact function signature and body
-     - "Import {library}" → write the exact import statement
-     - "Add error handling" → write the exact try/catch or error check code
-
-     **5c. Shell Commands — make executable:**
-     - "Install dependency" → `npm install {exact-package}@{exact-version}`
-     - "Run tests" → exact test command with expected exit code
-     - "Create directory" → `mkdir -p {exact-path}`
-
-     **5d. Validation — make verifiable:**
-     - "Verify it works" → exact command that produces exact expected output
-     - "Check file exists" → `test -f {path} && echo "PASS" || echo "FAIL"`
-     - "Ensure no errors" → exact lint/compile command with expected exit code 0
-
-  6. Write PLAN-FROZEN.md:
-     ```markdown
-     # Frozen Specification: Phase {N} — {slug}
-     > Frozen: {ISO timestamp}
-     > Source: {PLAN-HARDENED.md or PLAN.md}
-     > Determinism: FULL — every step produces identical output regardless of executor
-
-     ## Execution Contract
-     - This spec requires NO interpretation
-     - Every file operation has exact content
-     - Every shell command is copy-paste executable
-     - Every validation has exact expected output
-     - Deviations from this spec are ERRORS, not creative decisions
-
-     ## Prerequisites
-     {exact commands to verify prerequisites are met}
-
-     ## Wave 1: {mini plan 01 title} + {mini plan 02 title}  (if same wave)
-
-     ### Plan 01 — {mini plan 01 title}
-
-     #### Task 1.1: {task name}
-
-     **Operation:** CREATE | MODIFY | DELETE
-     **File:** {exact absolute path}
-
-     **Action:**
-     ```
-     {exact file content for CREATE}
-     {exact old_string → new_string for MODIFY}
-     {exact path for DELETE}
-     ```
-
-     **Validation:**
-     ```bash
-     {exact command}
-     # Expected output: {exact string}
-     ```
-
-     #### Task 1.2: ...
-
-     ### Plan 02 — {mini plan 02 title}
-     ...
-
-     ## Wave 2: {mini plan 03 title}
-     ### Plan 03 — {mini plan 03 title}
-     ...
-
-     <!-- For single-plan sources, omit Plan sub-headings and use original flat structure -->
-
-     ## Post-Execution Validation
-     {comprehensive validation commands that confirm all tasks succeeded}
-     ```
-     Save to `.planning/phases/{N}-{slug}/{N}-PLAN-FROZEN.md`.
-
-  7. Generate validation script:
-     ```bash
-     #!/bin/bash
-     # Auto-generated validation for Phase {N}
-     PASS=0
-     FAIL=0
-
-     # Task validations
-     {for each task validation command}
-     if {command}; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: {task}"; fi
-
-     echo "Results: $PASS passed, $FAIL failed"
-     test $FAIL -eq 0
-     ```
-     Save to `.planning/phases/{N}-{slug}/validate-{N}.sh`.
-
-  8. Commit:
+  6. Commit:
      ```
      git add .planning/phases/{N}-{slug}/{N}-PLAN-FROZEN.md
      git add .planning/phases/{N}-{slug}/validate-{N}.sh
      git commit -m "freeze(phase-{N}): deterministic spec — {task_count} tasks, {wave_count} waves"
      ```
 
-  9. Display summary:
+  7. Display summary:
      ```
      ## Plan Frozen: Phase {N}
 
@@ -209,7 +133,7 @@ allowed-tools:
      → Run `/sn:phase-execute {N}` to execute from the frozen spec.
      ```
 
-  10. **STOP.** Do NOT execute. Only produce the frozen specification.
+  8. **STOP.** Do NOT execute. Only produce the frozen specification.
 </logic>
 
 ## <contract_out>
@@ -224,10 +148,9 @@ allowed-tools:
 ## <gate>
   CONFIDENCE_THRESHOLD: 0.95
   VALIDATION: [
+    "Workflow returned FREEZE_COMPLETE (not FAILED or BLOCKED)",
     "PLAN-FROZEN.md contains no vague language — every instruction is literal",
-    "Every CREATE operation has exact file content (not pseudocode)",
-    "Every MODIFY operation has exact old_string and new_string",
-    "Every validation has exact expected output",
+    "Freeze checker validated: zero TODO/TBD/FIXME, valid paths, complete code, executable validations",
     "validate-{N}.sh is executable and tests all tasks",
     "No implementation code was written — only specification artifacts",
     "Git commit succeeded"
