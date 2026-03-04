@@ -12,9 +12,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/SpecNode/specnode.git"
+    "url": "https://github.com/SpecNode/specnode-core.git"
   },
-  "homepage": "https://github.com/SpecNode/specnode",
+  "homepage": "https://github.com/SpecNode/specnode-core",
   "engines": {
     "node": ">=20.0.0"
   },
