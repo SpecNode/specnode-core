@@ -1,6 +1,6 @@
 ---
 name: brainstorm-session
-version: 1.0.0
+version: 1.0.1
 description: "Orchestrates brainstorm ideation pipeline — Facilitator generates ideas, Evaluator ranks them, Synthesizer condenses into actionable output"
 triggered-by: sn:brainstorm-new, sn:brainstorm-analyze, sn:brainstorm-decide
 pulse: true
@@ -276,6 +276,35 @@ agents:
   ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', {verdict_counts})"
   ON_ITERATION:      "emit(RUN_ID, 'evaluate-iterate', iteration_count, recommend_count)"
 </telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before step 4 SPAWN sn-brainstorm-facilitator, step 10 SPAWN sn-brainstorm-evaluator, step 14 SPAWN sn-brainstorm-synthesizer",
+    payload: "{ agent_id, model_tier: 'BEST_REASONING', input_context_tokens, workflow: 'brainstorm-session', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after each SPAWN AWAIT resolution",
+    payload: "{ agent_id, status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, routes to next step, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after Phase A facilitation, after Phase B evaluation, after Phase D synthesis",
+    payload: "{ workflow: 'brainstorm-session', phase_step, completed_steps }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+
+  REVISION_TRIGGER: {
+    timing: "step 11 BRANCH on 0 RECOMMEND items",
+    payload: "{ workflow: 'brainstorm-session', revision_cycle: iteration_count, max_cycles: 2, trigger_reason: 'NO_RECOMMEND_ITEMS' }",
+    v3_action: "Orchestrator may override re-facilitation decision based on budget/quality policy"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {
