@@ -1,7 +1,7 @@
 ---
 name: sn:phase-assess-plan
 cli: sn phase assess-plan
-version: 1.1.0
+version: 2.0.0
 description: Red-team audit phase plans and produce hardened plan
 scope: PHASE
 argument-hint: "<phase-number>"
@@ -38,13 +38,16 @@ allowed-tools:
 </inheritance>
 
 ## <execution_context>
-  WORKFLOWS: []
+  WORKFLOWS: [
+    "@specnode/workflows/assess-plan.md"
+  ]
   TEMPLATES: []
   REFERENCES: [
     "@specnode/references/verification-patterns.md"
   ]
-  <!-- No workflow delegation. The audit logic is fully frozen —
-       the 5-check framework is deterministic and should not be flexible. -->
+  <!-- v2.0: Audit checks are now implemented by sn-red-teamer agent
+       via assess-plan.md workflow. The command delegates to the workflow
+       and handles output formatting (PLAN-AUDIT.md + HARDENED-PLAN.md). -->
 </execution_context>
 
 ## <context>
@@ -80,7 +83,11 @@ allowed-tools:
      - `.planning/PROJECT.md` — project-level constraints
      - `.planning/REQUIREMENTS.md` — milestone requirements
 
-  ### Frozen Steps — The 5-Check Red-Team Audit
+  ### Frozen Steps — The 6-Check Red-Team Audit
+  <!-- Steps 4-8.5 (the 6 audit checks) are implemented by sn-red-teamer agent
+       via @specnode/workflows/assess-plan.md. The command reads the agent's
+       structured findings and produces PLAN-AUDIT.md and HARDENED-PLAN.md.
+       The checks below document the framework for reference. -->
 
   4. **Check 1 — Cross-Reference (Impossible Promises):**
      Compare every claim in PLAN.md against RESEARCH.md.
@@ -136,6 +143,16 @@ allowed-tools:
      - Does any plan step contradict or ignore it?
      Output: list of constraint violations.
      Severity per finding: CRITICAL (constraints are non-negotiable).
+
+  8.5. **Check 6 — Acceptance Criteria Completeness:**
+      For each acceptance criterion in the plan, verify:
+      - Is it mechanically testable? (can an automated command verify it?)
+      - Does it have a measurable threshold? (not just "it works")
+      - Does it have an automated verification command?
+      - Does the set of criteria sufficiently cover the phase goal?
+      - Are there goal aspects not covered by any criterion?
+      Output: list of incomplete/missing criteria.
+      Severity: MAJOR for untestable criteria. MAJOR for missing goal coverage. MINOR for imprecise criteria.
 
   ### Frozen Steps — Write Audit Report
 
@@ -241,7 +258,7 @@ allowed-tools:
 ## <gate>
   CONFIDENCE_THRESHOLD: 0.9
   VALIDATION: [
-    "All 5 audit checks were executed with findings documented",
+    "All 6 audit checks were executed with findings documented",
     "PLAN-AUDIT.md contains severity ratings for every finding",
     "HARDENED-PLAN.md addresses every finding from the audit",
     "Every vague instruction was replaced with a specific technical decision",
