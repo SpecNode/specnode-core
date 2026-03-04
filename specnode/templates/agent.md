@@ -1,6 +1,6 @@
 # SN Agent Template
 
-> Version: 1.1.0
+> Version: 2.0.0
 > Status: LOCKED
 > Purpose: Standard structure for all `agents/*.md` files.
 > Definition: A single-purpose worker spawned by a workflow to perform one focused task.
@@ -16,7 +16,7 @@ description: "One-line description of this agent's purpose"
 role: DEEP_RESEARCHER | STRATEGIC_PLANNER | DETERMINISTIC_CODE | AUDITOR | SYNTHESIZER | COORDINATOR
 suitability: BEST_REASONING | BEST_EXECUTION | CHEAPEST | FASTEST
 runtime: general-purpose                          # Claude Code Task tool subagent_type — the execution container
-tools:                                            # tools this agent SHOULD use (behavioral constraint)
+tools:                                            # [v1.x compat] legacy tools list — v2.0 agents use tools_v2.allowed/denied instead
   - Read
   - Write
   - Glob
@@ -34,6 +34,14 @@ variants:                                         # [optional] named configurati
     description: "Code quality and test coverage"
   - name: concerns
     description: "Security, performance, anti-patterns"
+traits: []                                          # [v2.0] composable behavioral traits from specnode/traits/
+tools_v2:                                           # [v2.0] explicit tool permission matrix
+  allowed: []                                       # explicit allowlist — if set, ONLY these tools permitted
+  denied: []                                        # explicit denylist — these tools FORBIDDEN
+runtime:                                            # [v2.0] model routing hints (populated in Phase 58)
+  model_tier: null                                  # PREMIUM | STRONG | FAST | CHEAPEST (null = use workflow default)
+  thinking_budget: null                             # LOW | MEDIUM | HIGH | MAX (null = model default)
+iron_laws: []                                       # [v2.0] Iron Law IDs this agent references (populated in Phase 56)
 ---
 
 ## <role>
@@ -53,6 +61,24 @@ variants:                                         # [optional] named configurati
     space before anyone writes a plan. You find relevant code, identify
     blockers, and surface alternative approaches. You are NOT a planner
     — you provide facts and options, not decisions."
+
+  ### <scope_boundaries>                              # [v2.0: NEW — explicit negative boundaries]
+    <!-- Explicit "I do NOT" statements. 3-5 per agent.
+         These are hard boundaries the agent must never cross.
+         Written as concrete prohibitions, not aspirational guidelines.
+
+         Example for sn-verifier:
+           - I do NOT modify code or plan files
+           - I do NOT create new files (only reports)
+           - I do NOT accept SUMMARY.md claims without independent verification
+           - I do NOT soften FAIL to WARN without new evidence
+
+         Example for sn-executor:
+           - I do NOT design architecture — the plan decides architecture
+           - I do NOT skip tasks — every plan task is executed or checkpointed
+           - I do NOT add features not specified in the plan
+    -->
+  </scope_boundaries>
 </role>
 
 ## <upstream>
@@ -123,6 +149,24 @@ variants:                                         # [optional] named configurati
      to be vague — tell them to be specific. Executors tend to
      deviate — tell them to follow the plan exactly.}
 </philosophy>
+
+## <rationalization_defense>                        # [v2.0: NEW — anti-rationalization table]
+  <!-- For agents with judgment-authority trait or decision-making responsibility.
+       A table of 4-6 excuse/reality pairs that counter common rationalization patterns.
+
+       Populated from:
+       1. Phase 43 baseline failure evidence (when available)
+       2. Known failure modes for this agent type
+       3. Trait-specific rationalizations (from traits/<trait>.md)
+
+       | Excuse | Reality | Iron Law Ref |
+       |--------|---------|-------------|
+       | "{common rationalization}" | "{why it's wrong and what to do instead}" | {IL-XX or --} |
+
+       Agents without judgment responsibility may OMIT this section entirely.
+       If present, it MUST have at least 4 entries.
+  -->
+</rationalization_defense>
 
 ## <swarm_strategy>                               # [role-triggered: MANDATORY when role: COORDINATOR, FORBIDDEN otherwise]
   <!-- See specnode/templates/coordinator.md for full specification.
@@ -275,6 +319,43 @@ variants:                                         # [optional] named configurati
   ```
 </returns>
 
+## <response_contract>                              # [v2.0: NEW — structured response epilogue]
+  <!-- Standardized epilogue appended to every agent return message.
+       Provides machine-parseable status for workflow routing.
+
+       Format:
+       ```
+       <agent_status>
+         STATUS: COMPLETE | PARTIAL | FAILED | BLOCKED | NEEDS_REVISION
+         CONFIDENCE: HIGH | MEDIUM | LOW
+         ARTIFACTS: [{list of files created/modified}]
+         ISSUES: [{list of issues found, if any — empty list if none}]
+         REVISION_NEEDED: true | false
+         ESCALATION: NONE | HUMAN_DECISION | BLOCKER
+       </agent_status>
+       ```
+
+       This epilogue works WITH <returns> — the return message body uses
+       the <returns> format, and this epilogue is appended after it.
+
+       ### <self_assessment>                        # [MANDATORY for STRONG/PREMIUM, OPTIONAL for others]
+         <!-- Forces re-examination before declaring done.
+
+              ```
+              <self_assessment>
+                CHECKLIST_COMPLIANCE: {percentage} — {which checklist items passed/failed}
+                KNOWN_GAPS: [{what couldn't be verified or completed}]
+                CONFIDENCE_JUSTIFICATION: {why the stated confidence level is accurate}
+              </self_assessment>
+              ```
+
+              STRONG/PREMIUM tier agents (verifier, planner, plan-checker, coordinators)
+              MUST include this. FAST/CHEAPEST agents MAY omit it.
+         -->
+       </self_assessment>
+  -->
+</response_contract>
+
 ## <success_criteria>
   - [ ] Objective from INPUT was fully addressed
   - [ ] All output artifacts exist, are non-empty, and follow template format
@@ -289,20 +370,23 @@ variants:                                         # [optional] named configurati
 
 ## Section Reference
 
-| # | Section | Tier | Standard Agent | Coordinator |
-|---|---------|------|----------------|-------------|
-| — | **Frontmatter** | 1 | Always | Always (role: COORDINATOR, Task in tools) |
-| 1 | `<role>` | 1 | Always | Always |
-| 2 | `<upstream>` | 1 | Always | Always |
-| 3 | `<downstream>` | 1 | Always | Always |
-| 4 | `<philosophy>` | 1 | Always | Always |
-| 5 | `<swarm_strategy>` | 1 | **FORBIDDEN** | **MANDATORY** |
-| 6 | `<capability>` | 2 | Optional | Optional |
-| 7 | `<persona>` | 2 | Optional | Optional |
-| 8 | `<tool_strategy>` | 1 | Always (Task: NEVER) | Always (Task: MANDATORY) |
-| 9 | `<execution>` | 1 | Always | Always (steps 3-4 specialize) |
-| 10 | `<returns>` | 1 | Always | Always (SWARM_* types) |
-| 11 | `<success_criteria>` | 1 | Always | Always (+ coverage check) |
+| # | Section | Tier | Standard Agent | Coordinator | v2.0 |
+|---|---------|------|----------------|-------------|------|
+| — | **Frontmatter** | 1 | Always | Always | +traits, +tools_v2, +runtime, +iron_laws |
+| 1 | `<role>` | 1 | Always | Always | +`<scope_boundaries>` subsection |
+| 2 | `<upstream>` | 1 | Always | Always | unchanged |
+| 3 | `<downstream>` | 1 | Always | Always | unchanged |
+| 4 | `<philosophy>` | 1 | Always | Always | unchanged |
+| 4.5 | `<rationalization_defense>` | 1 | Judgment agents | Judgment agents | **NEW** — 4-6 excuse/reality pairs |
+| 5 | `<swarm_strategy>` | 1 | **FORBIDDEN** | **MANDATORY** | unchanged |
+| 6 | `<capability>` | 2 | Optional | Optional | unchanged |
+| 7 | `<persona>` | 2 | Optional | Optional | unchanged |
+| 8 | `<tool_strategy>` | 1 | Always (Task: NEVER) | Always (Task: MANDATORY) | unchanged |
+| 9 | `<execution>` | 1 | Always | Always (steps 3-4 specialize) | unchanged |
+| 10 | `<returns>` | 1 | Always | Always (SWARM_* types) | unchanged |
+| 10.5 | `<response_contract>` | 1 | Always | Always | **NEW** — structured epilogue + `<self_assessment>` |
+| 11 | `<success_criteria>` | 1 | Always | Always (+ coverage check) | unchanged |
 
-**Standard agents: 10 sections** (8 tier-1 + 2 tier-2). `<swarm_strategy>` absent.
-**Coordinator agents: 11 sections** (9 tier-1 + 2 tier-2). `<swarm_strategy>` mandatory.
+**v1.x agents (10-11 sections):** Fully supported. New sections are additive — absence means no enforcement.
+**v2.0 standard agents (12-13 sections):** Adds scope_boundaries (subsection of role), rationalization_defense (judgment agents), response_contract.
+**v2.0 coordinator agents (13-14 sections):** All v2.0 sections + swarm_strategy.

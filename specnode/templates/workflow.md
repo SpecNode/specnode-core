@@ -1,6 +1,6 @@
 # SN Workflow Template
 
-> Version: 1.1.0
+> Version: 1.2.0
 > Status: LOCKED
 > Purpose: Standard workflow format for the SpecNode orchestrator.
 > Definition: The orchestration logic for multi-agent coordination, branching, and state transitions.
@@ -75,6 +75,53 @@ agents:                                           # [optional] agents this workf
   <!-- Any section can be empty: PHASE: [] -->
   <!-- Files marked with (if exists) are optional reads. -->
 </context_load>
+
+## <preflight>                                      # [v1.2: NEW — pre-dispatch validation]
+  <!-- Validates minimum context sufficiency before dispatching each agent.
+       Prevents wasted API calls on agents that will fail due to missing input.
+
+       Behavior:
+       - v2.6: ADVISORY — logged warning, workflow proceeds
+       - v3.0: MANDATORY — workflow halts if preflight fails
+
+       Fields:
+       ```yaml
+       REQUIRED_ARTIFACTS: [
+         "{path/to/artifact.md} — {why this artifact must exist}"
+       ]
+       REQUIRED_CONTEXT: [
+         "{path/to/context-file} — {what context this provides}"
+       ]
+       PHASE_STATUS_CHECK: {
+         expected: "{status value the phase should have}",
+         halt_on_mismatch: false   # v2.6: false (advisory), v3.0: true (mandatory)
+       }
+       HANDOFF_VALIDATION: [
+         "{artifact_path} — verify this file exists and is non-empty before SPAWN"
+       ]
+       ```
+
+       Preflight runs BEFORE each SPAWN step in the <process>.
+       If any check fails:
+         v2.6: Log "PREFLIGHT WARNING: {check} failed — proceeding anyway"
+         v3.0: RETURN BLOCKED("{check} failed — cannot dispatch agent")
+
+       Example:
+       ```yaml
+       REQUIRED_ARTIFACTS:
+         - ".planning/phases/{N}-{slug}/{N}-PLAN.md — executor needs plan"
+       REQUIRED_CONTEXT:
+         - ".planning/PROJECT.md — project description for agent context"
+       PHASE_STATUS_CHECK:
+         expected: "planned"
+         halt_on_mismatch: false
+       HANDOFF_VALIDATION:
+         - ".planning/phases/{N}-{slug}/{N}-SUMMARY.md — verify execution output"
+       ```
+
+       v1.1 workflows without <preflight> have no pre-dispatch validation — fully backward compatible.
+  -->
+</preflight>
 
 ## <process>
   <!--
@@ -218,10 +265,13 @@ agents:                                           # [optional] agents this workf
 | 1 | `<purpose>` | 1 | Always | WHY — qualitative goal for Ghost Audit |
 | 2 | `<contract>` | 1 | Always | RECEIVES / RETURNS / PRODUCES — handoff with command |
 | 3 | `<context_load>` | 1 | Always | Files to pre-load before process starts |
-| 4 | `<process>` | 1 | Always | **Orchestration steps** — phases, agents, branching, speculation |
+| 3.5 | `<preflight>` | 1 | Always | **v1.2 NEW** — Pre-dispatch validation (advisory v2.6, mandatory v3.0) |
+| 4 | `<process>` | 1 | Always | **Orchestration steps** — phases, agents, branching, speculation, +HANDOFF |
 | 5 | `<telemetry_hooks>` | 2 | Optional | Live observability events (activates with Desktop App) |
 | 6 | `<error_protocol>` | 1 | Always | Per-phase failure handling, rollback, global safeguards |
 | 7 | `<success_criteria>` | 1 | Always | Completion checklist |
+
+v1.1 workflows remain valid — `<preflight>` is additive. Workflows without it have no pre-dispatch validation.
 
 ---
 
@@ -238,6 +288,7 @@ agents:                                           # [optional] agents this workf
 | **WRITE** | `WRITE: {artifact} with {content}` | Create/update files |
 | **VALIDATE** | `VALIDATE: {condition}` + pass/fail paths | Check before proceeding |
 | **COMMIT** | `COMMIT: {files} with message "{msg}"` | Atomic git commit within workflow |
+| **HANDOFF** | `HANDOFF: from=@agent-a to=@agent-b` + ARTIFACTS + CONSTRAINTS | Structured inter-agent context passing (see agent-handoff-protocol.md) |
 
 ### FORK vs BRANCH
 
@@ -261,6 +312,25 @@ Declared at the top of a Phase to shed context weight from previous phases:
 ```
 
 Use between any two phases where Phase A produces large raw data that Phase B doesn't need in full. Critical for workflows spanning 3+ phases or spawning multiple agents.
+
+### HANDOFF Step
+
+Used when the output of one agent feeds directly into another. References the
+`agent-handoff-protocol.md` reference for message format.
+
+```
+HANDOFF: from=@agents/sn-planner.md to=@agents/sn-executor.md
+  CONTEXT_TYPE: artifact_ref
+  ARTIFACTS: [".planning/phases/{N}-{slug}/{N}-PLAN.md"]
+  CONSTRAINTS: "inherited from workflow + plan constraints"
+```
+
+HANDOFF is syntactic sugar — it combines:
+1. Validation that ARTIFACTS exist (preflight check)
+2. SPAWN of the `to` agent with artifacts in files_to_read
+3. Structured handoff metadata in the SPAWN INPUT
+
+Simple pipelines can use raw SPAWN without HANDOFF. Complex 3+ agent chains benefit from the structure and traceability.
 
 ---
 
