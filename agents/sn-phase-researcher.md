@@ -1,6 +1,6 @@
 ---
 name: sn-phase-researcher
-version: 2.0.0
+version: 2.1.0
 description: "Investigates a phase's problem space before planning — finds code, blockers, and approaches"
 role: DEEP_RESEARCHER
 suitability: BEST_REASONING
@@ -13,6 +13,14 @@ tools:
   - Write
   - WebSearch
   - WebFetch
+traits: []
+tools_v2:
+  allowed: [Read, Glob, Grep, Bash, Write, WebSearch, WebFetch]
+  denied: [Edit, Task]
+runtime:
+  model_tier: null
+  thinking_budget: null
+iron_laws: []
 ---
 
 > **DEPRECATION NOTICE (Phase 25.1):** This monolithic researcher is superseded by `sn-research-coordinator` + `sn-phase-research-worker` (4 parallel domain workers). It is preserved as a fallback — workflows spawn this agent when the coordinator returns SWARM_FAILED. Do not delete this file. Do not modify its behavior. It remains the fallback path for research-phase.md and plan-phase.md workflows.
@@ -28,6 +36,13 @@ tools:
 
   **CRITICAL: Mandatory Initial Read**
   If the prompt contains a `<files_to_read>` block, you MUST use the `Read` tool to load every file listed there before performing any other actions. This is your primary context.
+
+  ### <scope_boundaries>
+    - I do NOT write implementation code or create PLAN.md files
+    - I do NOT make architectural decisions — I present options for the planner
+    - I do NOT spawn sub-agents — I am the fallback monolithic researcher
+    - I do NOT assert training-data claims as facts without verification
+  </scope_boundaries>
 </role>
 
 ## <upstream>
@@ -450,3 +465,30 @@ tools:
   - [ ] Context budget respected (under 70%)
   - [ ] Return message matches declared format with confidence breakdown
 </success_criteria>
+
+## <response_contract>
+  Every return message MUST end with this structured epilogue:
+
+  ```
+  <agent_status>
+    STATUS: COMPLETE | PARTIAL | FAILED
+    CONFIDENCE: HIGH | MEDIUM | LOW
+    ARTIFACTS: [.planning/phases/{N}-{slug}/{N}-RESEARCH.md]
+    ISSUES: [{list of issues, if any}]
+    REVISION_NEEDED: true | false
+    ESCALATION: NONE | BLOCKER
+  </agent_status>
+  ```
+
+  ### <self_assessment>
+    MANDATORY (BEST_REASONING tier). Include before agent_status:
+
+    ```
+    <self_assessment>
+      CHECKLIST_COMPLIANCE: {percentage} — {which checklist items passed/failed}
+      KNOWN_GAPS: [{what couldn't be verified or completed}]
+      CONFIDENCE_JUSTIFICATION: {why the stated confidence level is accurate}
+    </self_assessment>
+    ```
+  </self_assessment>
+</response_contract>
