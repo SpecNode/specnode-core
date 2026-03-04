@@ -1,6 +1,6 @@
 ---
 name: quick
-version: 1.0.0
+version: 1.1.0
 description: "Orchestrates rapid task execution with optional plan checking and verification"
 triggered-by: sn:session:quick
 pulse: true
@@ -115,6 +115,42 @@ agents:
 
   8. RETURN COMPLETED
 </process>
+
+## <telemetry_hooks>
+  ON_PHASE_START:    "emit(RUN_ID, PHASE_ID, 'started', timestamp)"
+  ON_STEP_START:     "emit(RUN_ID, STEP_ID, 'running', agent_id)"
+  ON_STEP_FAIL:      "emit(RUN_ID, STEP_ID, 'failed', error_code)"
+  ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', {task_count, plan_checked, verified})"
+</telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before step 1 SPAWN sn-planner, step 3 SPAWN sn-plan-checker, step 5 SPAWN sn-executor, step 7 SPAWN sn-verifier",
+    payload: "{ agent_id, model_tier: 'BALANCED', input_context_tokens, workflow: 'quick', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after each SPAWN AWAIT resolution",
+    payload: "{ agent_id, status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, routes to next step, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after Phase A plan, after Phase C execute",
+    payload: "{ workflow: 'quick', phase_step, completed_steps }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+
+  REVISION_TRIGGER: {
+    timing: "step 4 BRANCH on ISSUES_FOUND",
+    payload: "{ workflow: 'quick', revision_cycle, max_cycles: 2, trigger_reason: 'ISSUES_FOUND' }",
+    v3_action: "Orchestrator may override revision decision based on budget/quality policy"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {

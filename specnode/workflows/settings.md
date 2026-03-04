@@ -1,6 +1,6 @@
 ---
 name: settings
-version: 1.0.0
+version: 1.1.0
 description: "Orchestrates interactive settings configuration with validation and persistence"
 triggered-by: sn:project:settings
 pulse: false
@@ -78,6 +78,24 @@ agents: []
      - IF changes made: RETURN CHANGES_MADE
      - IF no changes: RETURN NO_CHANGES
 </process>
+
+## <telemetry_hooks>
+  ON_START:    "emit(RUN_ID, 'settings', 'started', timestamp)"
+  ON_FAIL:     "emit(RUN_ID, 'settings', 'failed', error_code)"
+  ON_COMPLETE: "emit(RUN_ID, 'settings', 'complete', {changes_made_count})"
+</telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant. v3.0: Orchestrator intercepts. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+  <!-- Utility workflow — minimal orchestrator surface. -->
+
+  ON_WORKFLOW_INVOKE: {
+    timing: "workflow entry",
+    payload: "{ workflow: 'settings', arguments }",
+    v3_action: "Orchestrator logs invocation, applies rate limiting"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {

@@ -1,6 +1,6 @@
 ---
 name: assess-plan
-version: 1.0.0
+version: 1.0.1
 description: "Red-team plan assessment — spawns sn-red-teamer for 6-dimension adversarial audit"
 triggered-by: sn:phase-assess-plan
 pulse: true
@@ -135,6 +135,29 @@ agents:
   ON_STEP_FAIL:      "emit(RUN_ID, STEP_ID, 'failed', error_code)"
   ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', {finding_counts})"
 </telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before Phase B SPAWN sn-red-teamer",
+    payload: "{ agent_id: 'sn-red-teamer', model_tier: 'BEST_REASONING', input_context_tokens, workflow: 'assess-plan', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after Phase B AWAIT resolution",
+    payload: "{ agent_id: 'sn-red-teamer', status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, routes to next step, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after Phase A validation, after Phase B assessment",
+    payload: "{ workflow: 'assess-plan', phase_step, completed_steps }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {

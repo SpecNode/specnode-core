@@ -1,6 +1,6 @@
 ---
 name: execute-phase
-version: 2.0.0
+version: 2.0.1
 description: "Orchestrates wave-by-wave phase execution with checkpoints, deviation handling, atomic commits, and v2.0.0 revision loop (verify -> auto-fix -> re-verify, max 2 cycles)"
 triggered-by: sn:phase:execute
 pulse: true
@@ -225,6 +225,35 @@ agents:
   ON_STEP_FAIL:      "emit(RUN_ID, STEP_ID, 'failed', error_code)"
   ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', drift_score)"
 </telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before Phase B step 4b SPAWN sn-executor per wave, before Phase D step 6a INVOKE verify-work, before Phase D step 6c SPAWN sn-executor (revision)",
+    payload: "{ agent_id, model_tier: 'BALANCED', input_context_tokens, workflow: 'execute-phase', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after each SPAWN/INVOKE AWAIT resolution",
+    payload: "{ agent_id, status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, routes to next step or revision, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after each wave completion (Phase B step 4d), after Phase D verification",
+    payload: "{ workflow: 'execute-phase', phase_step: 'wave-{W}', completed_steps, wave_count }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+
+  REVISION_TRIGGER: {
+    timing: "Phase D step 6b BRANCH on NEEDS_REVISION",
+    payload: "{ workflow: 'execute-phase', revision_cycle, max_cycles: 2, trigger_reason: 'NEEDS_REVISION', auto_fixable_count, manual_count }",
+    v3_action: "Orchestrator may override revision decision based on budget/quality policy"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {

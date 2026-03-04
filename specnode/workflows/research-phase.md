@@ -1,6 +1,6 @@
 ---
 name: research-phase
-version: 3.0.0
+version: 3.1.0
 description: "Orchestrates standalone phase research via coordinator + parallel domain workers with monolithic fallback"
 triggered-by: sn:phase:research
 pulse: true
@@ -136,6 +136,37 @@ agents:
        "Cancel" → delete RESEARCH.md, RETURN FAILED(research, "User cancelled")
      ]
 </process>
+
+## <telemetry_hooks>
+  ON_PHASE_START:    "emit(RUN_ID, 'research-phase', 'started', timestamp)"
+  ON_STEP_START:     "emit(RUN_ID, STEP_NAME, 'running', agent_id)"
+  ON_STEP_COMPLETE:  "emit(RUN_ID, STEP_NAME, 'complete', {research_version, confidence})"
+  ON_STEP_FAIL:      "emit(RUN_ID, STEP_NAME, 'failed', error_reason)"
+  ON_PHASE_COMPLETE: "emit(RUN_ID, 'research-phase', 'complete', {approach_count, confidence_avg, fallback_used})"
+</telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before step 1 SPAWN sn-research-coordinator (or step 2b SPAWN sn-phase-researcher fallback)",
+    payload: "{ agent_id, model_tier: 'BEST_REASONING', input_context_tokens, workflow: 'research-phase', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after step 1 AWAIT resolution (or step 2b fallback AWAIT)",
+    payload: "{ agent_id, status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, routes to next step, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after Phase A research, after Phase B review",
+    payload: "{ workflow: 'research-phase', phase_step, completed_steps }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {

@@ -1,6 +1,6 @@
 ---
 name: retrospective
-version: 1.0.0
+version: 1.0.1
 description: "Orchestrates milestone retrospective analysis — spawns sn-retrospective-analyst for structured lesson extraction"
 triggered-by: sn:milestone-retro
 pulse: true
@@ -153,6 +153,29 @@ agents:
   ON_STEP_FAIL:      "emit(RUN_ID, STEP_ID, 'failed', error_code)"
   ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', {section_counts})"
 </telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before SPAWN sn-retrospective-analyst",
+    payload: "{ agent_id: 'sn-retrospective-analyst', model_tier: 'BEST_REASONING', input_context_tokens, workflow: 'retrospective', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after analyst AWAIT resolution",
+    payload: "{ agent_id: 'sn-retrospective-analyst', status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after artifact collection, after analysis",
+    payload: "{ workflow: 'retrospective', phase_step, completed_steps }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {

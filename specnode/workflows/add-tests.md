@@ -1,6 +1,6 @@
 ---
 name: add-tests
-version: 1.0.0
+version: 1.1.0
 description: "Orchestrates criteria-driven test generation with framework detection and execution"
 triggered-by: sn:util:tests
 pulse: true
@@ -92,6 +92,36 @@ agents:
      - IF all pass: RETURN TESTS_WRITTEN(count, pass, 0)
      - IF some fail: RETURN TESTS_WRITTEN_WITH_FAILURES(count, pass, fail)
 </process>
+
+## <telemetry_hooks>
+  ON_PHASE_START:    "emit(RUN_ID, PHASE_ID, 'started', timestamp)"
+  ON_STEP_START:     "emit(RUN_ID, STEP_ID, 'running', agent_id)"
+  ON_STEP_FAIL:      "emit(RUN_ID, STEP_ID, 'failed', error_code)"
+  ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', {test_count, pass_count, fail_count})"
+</telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before step 4 SPAWN sn-executor",
+    payload: "{ agent_id: 'sn-executor', model_tier: 'BALANCED', input_context_tokens, workflow: 'add-tests', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after step 4 AWAIT resolution",
+    payload: "{ agent_id: 'sn-executor', status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, routes to next step, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after Phase C completion",
+    payload: "{ workflow: 'add-tests', phase_step: 'test-generation', completed_steps }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {

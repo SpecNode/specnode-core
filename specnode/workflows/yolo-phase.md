@@ -1,6 +1,6 @@
 ---
 name: yolo-phase
-version: 1.0.0
+version: 1.0.1
 description: "Orchestrates fire-and-forget phase pipeline with Task agent isolation per step"
 triggered-by: sn:phase:yolo
 pulse: true
@@ -231,6 +231,29 @@ agents: []
   ON_STEP_FAIL:      "emit(RUN_ID, STEP_NAME, 'failed', error_reason)"
   ON_PHASE_COMPLETE: "emit(RUN_ID, 'yolo-pipeline', 'complete', completed_steps)"
 </telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before each step Task agent spawn",
+    payload: "{ agent_id: 'step-agent', model_tier: 'BALANCED', input_context_tokens, workflow: 'yolo-phase', phase, step_name }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after each step Task agent return",
+    payload: "{ agent_id: 'step-agent', status, duration_ms, output_tokens, artifacts, gate_artifact }",
+    v3_action: "Orchestrator logs metrics, verifies gate artifact, routes to next step"
+  }
+
+  CHECKPOINT: {
+    timing: "after each step gate check passes",
+    payload: "{ workflow: 'yolo-phase', step_index, step_name, completed_steps, remaining_steps }",
+    v3_action: "Orchestrator persists state for crash recovery, enables step-level resume"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   STEP_FAILURE: {

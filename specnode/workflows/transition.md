@@ -1,6 +1,6 @@
 ---
 name: transition
-version: 1.1.0
+version: 1.1.1
 description: "Manages phase completion handoff — finalizes current phase and advances project state to next phase"
 triggered-by: sn-phase-verify (after successful verification)
 pulse: true
@@ -118,6 +118,18 @@ agents: []
   ON_STEP_FAIL:      "emit(RUN_ID, STEP_ID, 'failed', error_code)"
   ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', drift_score)"
 </telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant. v3.0: Orchestrator intercepts. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+  <!-- No agent dispatch in this workflow. Orchestrator hooks limited to checkpoint. -->
+
+  CHECKPOINT: {
+    timing: "after phase status update, after ROADMAP.md update",
+    payload: "{ workflow: 'transition', phase_step, completed_steps }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {

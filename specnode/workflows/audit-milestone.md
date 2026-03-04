@@ -1,6 +1,6 @@
 ---
 name: audit-milestone
-version: 1.0.0
+version: 1.1.0
 description: "Orchestrates milestone completion audit with requirement coverage, quality assessment, and gap analysis"
 triggered-by: sn:milestone:audit
 pulse: true
@@ -101,6 +101,24 @@ agents: []
 
   8. RETURN AUDIT_COMPLETE
 </process>
+
+## <telemetry_hooks>
+  ON_START:    "emit(RUN_ID, 'audit-milestone', 'started', timestamp)"
+  ON_FAIL:     "emit(RUN_ID, 'audit-milestone', 'failed', error_code)"
+  ON_COMPLETE: "emit(RUN_ID, 'audit-milestone', 'complete', {coverage_pct, gap_count})"
+</telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant. v3.0: Orchestrator intercepts. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+  <!-- No agent dispatch in this workflow. Orchestrator hooks limited to checkpoint. -->
+
+  CHECKPOINT: {
+    timing: "after Phase C gap analysis",
+    payload: "{ workflow: 'audit-milestone', completed_steps: ['coverage', 'quality', 'gaps'] }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {

@@ -1,6 +1,6 @@
 ---
 name: bug-fix
-version: 1.0.0
+version: 1.0.1
 description: "End-to-end bug fix pipeline — triages, investigates (if needed), fixes, verifies, and resolves bugs"
 triggered-by: sn:bug-fix
 pulse: true
@@ -294,6 +294,35 @@ agents:
   ON_VARIANT_SELECTED: "emit(RUN_ID, 'bug-fix-variant', KNOWN_CAUSE | UNKNOWN_CAUSE)"
   ON_REVISION_CYCLE:   "emit(RUN_ID, 'bug-fix-revision', revision_cycle)"
 </telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before SPAWN sn-bug-triager, sn-debugger, sn-executor, sn-verifier",
+    payload: "{ agent_id, model_tier, input_context_tokens, workflow: 'bug-fix', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after each SPAWN AWAIT resolution",
+    payload: "{ agent_id, status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, routes to next step, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after triage, after investigation, after fix, after verification",
+    payload: "{ workflow: 'bug-fix', phase_step, completed_steps, bug_id }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+
+  REVISION_TRIGGER: {
+    timing: "Phase E BRANCH on NEEDS_REVISION",
+    payload: "{ workflow: 'bug-fix', revision_cycle, max_cycles: 2, trigger_reason: 'FIX_VERIFICATION_FAILED', auto_fixable_count, manual_count }",
+    v3_action: "Orchestrator may override revision decision based on budget/quality policy"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {

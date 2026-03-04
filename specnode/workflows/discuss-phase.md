@@ -1,6 +1,6 @@
 ---
 name: discuss-phase
-version: 2.0.0
+version: 2.1.0
 description: "Combined 12-round questioning (6 adaptive + 6 gray area) with YOLO mode for autonomous context gathering"
 triggered-by: sn:phase-discuss
 pulse: true
@@ -256,6 +256,25 @@ agents: []
   Y6. RETURN CONTEXT_GATHERED_YOLO
 
 </process>
+
+## <telemetry_hooks>
+  ON_PHASE_START:    "emit(RUN_ID, PHASE_ID, 'started', timestamp)"
+  ON_STEP_START:     "emit(RUN_ID, STEP_ID, 'running', agent_id)"
+  ON_STEP_FAIL:      "emit(RUN_ID, STEP_ID, 'failed', error_code)"
+  ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', {question_count, decision_count, mode})"
+</telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant. v3.0: Orchestrator intercepts. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+  <!-- No agent dispatch in this workflow. Orchestrator hooks limited to checkpoint. -->
+
+  CHECKPOINT: {
+    timing: "after Part 1 completion, after Part 2 completion",
+    payload: "{ workflow: 'discuss-phase', phase_step: 'part1|part2|assembly', completed_steps }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PART_1_CANCEL: {

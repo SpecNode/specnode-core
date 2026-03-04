@@ -1,6 +1,6 @@
 ---
 name: yolo-milestone
-version: 1.0.0
+version: 1.0.1
 description: "Orchestrates milestone-level YOLO execution — wave-by-wave Phase YOLO spawning with human checkpoints"
 triggered-by: sn:milestone-yolo
 pulse: true
@@ -133,6 +133,29 @@ agents: []
   ON_WAVE_COMPLETE:      "emit(RUN_ID, 'wave', 'complete', wave_index, passed_count, failed_count)"
   ON_MILESTONE_COMPLETE: "emit(RUN_ID, 'yolo-milestone', 'complete', total_phases, total_waves)"
 </telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before each phase YOLO agent spawn",
+    payload: "{ agent_id: 'yolo-phase-agent', model_tier: 'BALANCED', input_context_tokens, workflow: 'yolo-milestone', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after each phase YOLO agent return",
+    payload: "{ agent_id: 'yolo-phase-agent', status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, updates wave progress, routes to next phase"
+  }
+
+  CHECKPOINT: {
+    timing: "after each wave completion",
+    payload: "{ workflow: 'yolo-milestone', wave_index, completed_phases, remaining_phases }",
+    v3_action: "Orchestrator persists state for crash recovery, enables wave-level resume"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_FAILURE: {

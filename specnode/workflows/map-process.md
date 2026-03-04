@@ -1,6 +1,6 @@
 ---
 name: map-process
-version: 1.0.0
+version: 1.1.0
 description: Guided process mapping workflow
 trigger: sn process map <name>
 ---
@@ -66,3 +66,21 @@ When --yolo is specified, skip interactive rounds:
 3. Build ProcessMap from extraction
 4. Run best practice analysis
 5. Output artifacts
+
+## <telemetry_hooks>
+  ON_START:    "emit(RUN_ID, 'map-process', 'started', timestamp)"
+  ON_FAIL:     "emit(RUN_ID, 'map-process', 'failed', error_code)"
+  ON_COMPLETE: "emit(RUN_ID, 'map-process', 'complete', {process_name, step_count})"
+</telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant. v3.0: Orchestrator intercepts. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+  <!-- Utility workflow — minimal orchestrator surface. -->
+
+  ON_WORKFLOW_INVOKE: {
+    timing: "workflow entry",
+    payload: "{ workflow: 'map-process', arguments }",
+    v3_action: "Orchestrator logs invocation, applies rate limiting"
+  }
+</orchestrator_hook>

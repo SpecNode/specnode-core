@@ -1,6 +1,6 @@
 ---
 name: sanity-check
-version: 1.0.0
+version: 1.1.0
 description: "Orchestrates 4-phase sequential sanity check pipeline — Mirror (workflow step), StripTest, Linchpin, ROI, Executioner (4 agent spawns) — producing a feature tracking file with final verdict"
 triggered-by: sn:sanity-check
 pulse: false
@@ -143,6 +143,37 @@ agents:
       Tracking file: .planning/features/{approved|rejected}/{date}-{slug}.md
       ```
 </process>
+
+## <telemetry_hooks>
+  ON_PHASE_START:    "emit(RUN_ID, 'sanity-check', 'started', timestamp)"
+  ON_STEP_START:     "emit(RUN_ID, STEP_NAME, 'running', agent_id)"
+  ON_STEP_COMPLETE:  "emit(RUN_ID, STEP_NAME, 'complete', {phase_verdict})"
+  ON_STEP_FAIL:      "emit(RUN_ID, STEP_NAME, 'failed', error_reason)"
+  ON_PHASE_COMPLETE: "emit(RUN_ID, 'sanity-check', 'complete', {verdict, confidence, phases_completed})"
+</telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before step 6 SPAWN sn-sanity-striptest, step 8 SPAWN sn-sanity-linchpin, step 10 SPAWN sn-sanity-roi, step 12 SPAWN sn-sanity-executioner",
+    payload: "{ agent_id, model_tier: 'BEST_REASONING', input_context_tokens, workflow: 'sanity-check', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after each SPAWN AWAIT resolution",
+    payload: "{ agent_id, status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, routes to next step or short-circuit on VETO, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after each sanity phase (1-4) completion",
+    payload: "{ workflow: 'sanity-check', phase_step, completed_steps, verdict_so_far }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_FAILURE: {

@@ -1,6 +1,6 @@
 ---
 name: debug
-version: 1.0.0
+version: 1.1.0
 description: "Orchestrates hypothesis-driven debugging with persistent session state"
 triggered-by: sn:session:debug
 pulse: true
@@ -85,6 +85,36 @@ agents:
        "Close session" → RETURN ROOT_CAUSE_FOUND
      ]
 </process>
+
+## <telemetry_hooks>
+  ON_PHASE_START:    "emit(RUN_ID, PHASE_ID, 'started', timestamp)"
+  ON_STEP_START:     "emit(RUN_ID, STEP_ID, 'running', agent_id)"
+  ON_STEP_FAIL:      "emit(RUN_ID, STEP_ID, 'failed', error_code)"
+  ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', {hypothesis_count, root_cause_found})"
+</telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before step 2 SPAWN sn-debugger",
+    payload: "{ agent_id: 'sn-debugger', model_tier: 'BEST_REASONING', input_context_tokens, workflow: 'debug', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after step 2 AWAIT resolution",
+    payload: "{ agent_id: 'sn-debugger', status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, routes to next step, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after Phase B investigation",
+    payload: "{ workflow: 'debug', phase_step: 'investigation', completed_steps }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_B_FAILURE: {

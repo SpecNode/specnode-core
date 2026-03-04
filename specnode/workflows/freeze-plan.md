@@ -1,6 +1,6 @@
 ---
 name: freeze-plan
-version: 1.0.0
+version: 1.0.1
 description: "Orchestrates spec freezing with iterative checker validation — transforms hardened plans into zero-ambiguity deterministic specifications"
 triggered-by: sn:phase-freeze-plan
 pulse: true
@@ -143,6 +143,35 @@ agents:
   ON_PHASE_COMPLETE: "emit(RUN_ID, PHASE_ID, 'complete', drift_score)"
   ON_ITERATION:      "emit(RUN_ID, 'freeze-iterate', iteration_count, findings_count)"
 </telemetry_hooks>
+
+## <orchestrator_hook>
+  <!-- v2.6: Dormant hook points. v3.0: Orchestrator intercepts these events. -->
+  <!-- Reference: @specnode/references/v3-migration-hooks.md -->
+
+  PRE_AGENT_DISPATCH: {
+    timing: "before Phase B SPAWN sn-spec-freezer, before Phase C SPAWN sn-freeze-checker",
+    payload: "{ agent_id, model_tier, input_context_tokens, workflow: 'freeze-plan', phase }",
+    v3_action: "Orchestrator selects model, applies budget gate, injects context overlays"
+  }
+
+  POST_AGENT_RETURN: {
+    timing: "after each SPAWN AWAIT resolution",
+    payload: "{ agent_id, status, duration_ms, output_tokens, artifacts }",
+    v3_action: "Orchestrator logs metrics, routes to next step, updates feedback loop"
+  }
+
+  CHECKPOINT: {
+    timing: "after Phase B freeze, after Phase C check",
+    payload: "{ workflow: 'freeze-plan', phase_step, completed_steps, iteration_count }",
+    v3_action: "Orchestrator persists state for crash recovery"
+  }
+
+  REVISION_TRIGGER: {
+    timing: "Phase C BRANCH on ISSUES_FOUND",
+    payload: "{ workflow: 'freeze-plan', revision_cycle: iteration_count, max_cycles: 2, trigger_reason: 'FREEZE_ISSUES_FOUND', auto_fixable_count, manual_count }",
+    v3_action: "Orchestrator may override iteration decision based on budget/quality policy"
+  }
+</orchestrator_hook>
 
 ## <error_protocol>
   PHASE_A_FAILURE: {
