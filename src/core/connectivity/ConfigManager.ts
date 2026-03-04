@@ -18,7 +18,11 @@
  *     "tiers": {
  *       "1": [{ "modelId": "llama3", "provider": "ollama", "label": "..." }],
  *       "2": [...],
- *       "3": [...]
+ *       "3": [...],
+ *       "custom": { "PREMIUM": { "provider": "...", "modelId": "...", "label": "..." } }
+ *     },
+ *     "agent_models": {
+ *       "sn-verifier": { "provider": "anthropic", "modelId": "claude-opus-4", "label": "..." }
  *     }
  *   }
  */
@@ -33,15 +37,28 @@ import type { EmbeddingsConfig } from '../memory/types.js';
 // Config file schema
 // ---------------------------------------------------------------------------
 
+/** Per-agent or per-tier model override entry. */
+export interface ModelOverrideEntry {
+  provider: string;
+  modelId: string;
+  label?: string;
+}
+
+/** Valid model tier names for per-agent routing. */
+export type ModelTier = 'PREMIUM' | 'STRONG' | 'FAST' | 'CHEAPEST';
+
 interface SpecNodeConfigJson {
   budget_usd?: number;
-  tiers?: {
-    [key: string]: Array<{
-      modelId: string;
-      provider: string;
-      label: string;
-    }>;
-  };
+  tiers?: Record<string, Array<{
+    modelId: string;
+    provider: string;
+    label: string;
+  }>>;
+  /** Custom tier-to-model overrides (user-defined via sn models set).
+   *  Stored under tiers_custom to avoid type conflicts with the tiers index signature. */
+  tiers_custom?: Record<string, ModelOverrideEntry>;
+  /** Per-agent model overrides (user-defined via sn models agent). */
+  agent_models?: Record<string, ModelOverrideEntry>;
   mcp_servers?: Record<string, MCPServerConfig>;
   peer_review?: {
     max_rounds?: number;
@@ -227,6 +244,98 @@ export class ConfigManager {
     return existsSync(join(this.projectRoot, '.env'));
   }
 
+  // ---------------------------------------------------------------------------
+  // Per-Agent Model Overrides (Phase 58)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Returns all per-agent model overrides from specnode.config.json.
+   * Returns an empty object if no agent overrides are configured.
+   */
+  getAgentModels(): Record<string, ModelOverrideEntry> {
+    return this.config.agent_models ?? {};
+  }
+
+  /**
+   * Returns the model override for a specific agent, or undefined if not set.
+   */
+  getAgentModel(name: string): ModelOverrideEntry | undefined {
+    return this.config.agent_models?.[name];
+  }
+
+  /**
+   * Sets a per-agent model override and persists to disk.
+   */
+  setAgentModel(name: string, entry: ModelOverrideEntry): void {
+    if (!this.config.agent_models) {
+      this.config.agent_models = {};
+    }
+    this.config.agent_models[name] = entry;
+    this._writeConfig();
+  }
+
+  /**
+   * Removes a per-agent model override and persists to disk.
+   * Cleans up the agent_models key entirely if it becomes empty.
+   */
+  removeAgentModel(name: string): void {
+    if (this.config.agent_models) {
+      delete this.config.agent_models[name];
+      if (Object.keys(this.config.agent_models).length === 0) {
+        delete this.config.agent_models;
+      }
+      this._writeConfig();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Custom Tier Mappings (Phase 58)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Returns all custom tier-to-model mappings from specnode.config.json.
+   * Returns an empty object if no custom tiers are configured.
+   */
+  getCustomTiers(): Record<string, ModelOverrideEntry> {
+    return this.config.tiers_custom ?? {};
+  }
+
+  /**
+   * Sets a custom tier-to-model mapping and persists to disk.
+   * Valid tier names: PREMIUM, STRONG, FAST, CHEAPEST.
+   */
+  setCustomTier(tier: string, entry: ModelOverrideEntry): void {
+    if (!this.config.tiers_custom) {
+      this.config.tiers_custom = {};
+    }
+    this.config.tiers_custom[tier] = entry;
+    this._writeConfig();
+  }
+
+  /**
+   * Removes a custom tier-to-model mapping and persists to disk.
+   * Cleans up the tiers_custom key entirely if it becomes empty.
+   */
+  removeCustomTier(tier: string): void {
+    if (this.config.tiers_custom) {
+      delete this.config.tiers_custom[tier];
+      if (Object.keys(this.config.tiers_custom).length === 0) {
+        delete this.config.tiers_custom;
+      }
+      this._writeConfig();
+    }
+  }
+
+  /**
+   * Clears all custom model overrides (agent_models + tiers_custom).
+   * Persists the cleaned config to disk.
+   */
+  resetAllCustom(): void {
+    delete this.config.agent_models;
+    delete this.config.tiers_custom;
+    this._writeConfig();
+  }
+
   /**
    * Reloads configuration from disk. Useful after programmatic config changes.
    */
@@ -237,6 +346,15 @@ export class ConfigManager {
   // ---------------------------------------------------------------------------
   // Private
   // ---------------------------------------------------------------------------
+
+  /**
+   * Persists the current in-memory config to specnode.config.json.
+   * Creates the file if it doesn't exist. Uses 2-space JSON indentation.
+   */
+  private _writeConfig(): void {
+    const configPath = join(this.projectRoot, 'specnode.config.json');
+    writeFileSync(configPath, JSON.stringify(this.config, null, 2) + '\n', 'utf8');
+  }
 
   private _loadConfig(): SpecNodeConfigJson {
     const configPath = join(this.projectRoot, 'specnode.config.json');

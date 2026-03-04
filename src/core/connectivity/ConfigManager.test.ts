@@ -208,4 +208,134 @@ describe('ConfigManager', () => {
       expect(config.endpoint).toBe('http://localhost:11434');
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Per-Agent Model Overrides (Phase 58)
+  // ---------------------------------------------------------------------------
+
+  describe('agent_models', () => {
+    it('getAgentModels returns empty object when no config', () => {
+      const cm = new ConfigManager('/fake');
+      expect(cm.getAgentModels()).toEqual({});
+    });
+
+    it('getAgentModels returns configured agents', () => {
+      mockFiles['specnode.config.json'] = JSON.stringify({
+        agent_models: {
+          'sn-verifier': { provider: 'anthropic', modelId: 'claude-opus-4', label: 'Custom' },
+        },
+      });
+      const cm = new ConfigManager('/fake');
+      const models = cm.getAgentModels();
+      expect(models['sn-verifier']).toBeDefined();
+      expect(models['sn-verifier'].provider).toBe('anthropic');
+      expect(models['sn-verifier'].modelId).toBe('claude-opus-4');
+    });
+
+    it('getAgentModel returns specific entry', () => {
+      mockFiles['specnode.config.json'] = JSON.stringify({
+        agent_models: {
+          'sn-verifier': { provider: 'anthropic', modelId: 'claude-opus-4' },
+          'sn-executor': { provider: 'openai', modelId: 'gpt-4o-mini' },
+        },
+      });
+      const cm = new ConfigManager('/fake');
+      const entry = cm.getAgentModel('sn-executor');
+      expect(entry?.provider).toBe('openai');
+      expect(entry?.modelId).toBe('gpt-4o-mini');
+    });
+
+    it('getAgentModel returns undefined for unknown agent', () => {
+      const cm = new ConfigManager('/fake');
+      expect(cm.getAgentModel('sn-unknown')).toBeUndefined();
+    });
+
+    it('setAgentModel persists to config file', () => {
+      mockFiles['specnode.config.json'] = JSON.stringify({});
+      const cm = new ConfigManager('/fake');
+      cm.setAgentModel('sn-verifier', { provider: 'anthropic', modelId: 'claude-opus-4' });
+      expect(writeFileSync).toHaveBeenCalled();
+      // Verify the written JSON contains agent_models
+      const writtenJson = (writeFileSync as ReturnType<typeof vi.fn>).mock.calls[0][1] as string;
+      const parsed = JSON.parse(writtenJson);
+      expect(parsed.agent_models['sn-verifier'].modelId).toBe('claude-opus-4');
+    });
+
+    it('removeAgentModel clears entry and cleans up empty object', () => {
+      mockFiles['specnode.config.json'] = JSON.stringify({
+        agent_models: {
+          'sn-verifier': { provider: 'anthropic', modelId: 'claude-opus-4' },
+        },
+      });
+      const cm = new ConfigManager('/fake');
+      cm.removeAgentModel('sn-verifier');
+      expect(writeFileSync).toHaveBeenCalled();
+      const writtenJson = (writeFileSync as ReturnType<typeof vi.fn>).mock.calls[0][1] as string;
+      const parsed = JSON.parse(writtenJson);
+      expect(parsed.agent_models).toBeUndefined();
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Custom Tier Mappings (Phase 58)
+  // ---------------------------------------------------------------------------
+
+  describe('custom tiers', () => {
+    it('getCustomTiers returns empty object by default', () => {
+      const cm = new ConfigManager('/fake');
+      expect(cm.getCustomTiers()).toEqual({});
+    });
+
+    it('getCustomTiers returns configured tiers', () => {
+      mockFiles['specnode.config.json'] = JSON.stringify({
+        tiers_custom: {
+          'PREMIUM': { provider: 'anthropic', modelId: 'claude-opus-4' },
+        },
+      });
+      const cm = new ConfigManager('/fake');
+      const tiers = cm.getCustomTiers();
+      expect(tiers['PREMIUM']).toBeDefined();
+      expect(tiers['PREMIUM'].provider).toBe('anthropic');
+    });
+
+    it('setCustomTier persists to config file', () => {
+      mockFiles['specnode.config.json'] = JSON.stringify({});
+      const cm = new ConfigManager('/fake');
+      cm.setCustomTier('PREMIUM', { provider: 'anthropic', modelId: 'claude-opus-4' });
+      expect(writeFileSync).toHaveBeenCalled();
+      const writtenJson = (writeFileSync as ReturnType<typeof vi.fn>).mock.calls[0][1] as string;
+      const parsed = JSON.parse(writtenJson);
+      expect(parsed.tiers_custom['PREMIUM'].modelId).toBe('claude-opus-4');
+    });
+
+    it('removeCustomTier clears entry and cleans up empty object', () => {
+      mockFiles['specnode.config.json'] = JSON.stringify({
+        tiers_custom: {
+          'PREMIUM': { provider: 'anthropic', modelId: 'claude-opus-4' },
+        },
+      });
+      const cm = new ConfigManager('/fake');
+      cm.removeCustomTier('PREMIUM');
+      expect(writeFileSync).toHaveBeenCalled();
+      const writtenJson = (writeFileSync as ReturnType<typeof vi.fn>).mock.calls[0][1] as string;
+      const parsed = JSON.parse(writtenJson);
+      expect(parsed.tiers_custom).toBeUndefined();
+    });
+
+    it('resetAllCustom clears both agent_models and tiers_custom', () => {
+      mockFiles['specnode.config.json'] = JSON.stringify({
+        agent_models: { 'sn-verifier': { provider: 'anthropic', modelId: 'claude-opus-4' } },
+        tiers_custom: { 'PREMIUM': { provider: 'anthropic', modelId: 'claude-opus-4' } },
+        budget_usd: 25.0,
+      });
+      const cm = new ConfigManager('/fake');
+      cm.resetAllCustom();
+      expect(writeFileSync).toHaveBeenCalled();
+      const writtenJson = (writeFileSync as ReturnType<typeof vi.fn>).mock.calls[0][1] as string;
+      const parsed = JSON.parse(writtenJson);
+      expect(parsed.agent_models).toBeUndefined();
+      expect(parsed.tiers_custom).toBeUndefined();
+      expect(parsed.budget_usd).toBe(25.0); // other config preserved
+    });
+  });
 });
