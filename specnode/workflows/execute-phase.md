@@ -1,6 +1,6 @@
 ---
 name: execute-phase
-version: 2.0.1
+version: 2.1.0
 description: "Orchestrates wave-by-wave phase execution with checkpoints, deviation handling, atomic commits, and v2.0.0 revision loop (verify -> auto-fix -> re-verify, max 2 cycles)"
 triggered-by: sn:phase:execute
 pulse: true
@@ -196,6 +196,34 @@ agents:
 
         - IF FAILED:
           — RETURN FAILED(revision, "Verification failed: {reason}")
+
+  ### Phase D.5 — Security Gate (Optional, Pro)
+  <!-- Condition: security_gate flag is true AND packages/pro is available -->
+  <!-- This is a Pro-only feature. Core has no dependency on packages/pro.
+       When security_gate is enabled:
+
+       1. INVOKE: @packages/pro/workflows/security-gate.md
+          INPUT: {
+            arguments: "phase {N}",
+            state: "@.planning/STATE.md",
+            context: ["{N}-PLAN.md", "{N}-SUMMARY.md (preliminary)", "modified file list from git diff"]
+          }
+          AWAIT: SECURITY_PASS | SECURITY_BLOCKED | SECURITY_FAILED
+
+       2. BRANCH:
+          - IF SECURITY_PASS: Continue to Phase E (finalization)
+          - IF SECURITY_BLOCKED:
+            Record security findings in SUMMARY.md under ## Security Audit section.
+            RETURN FAILED(security-gate, "Security audit BLOCKED — {finding_count} CRITICAL/HIGH findings")
+          - IF SECURITY_FAILED:
+            Log warning. Continue to Phase E (security gate failure is non-fatal to pipeline).
+
+       When security_gate is NOT enabled or Pro is not available:
+       Skip silently. No warning, no error. This is the default behavior.
+
+       Activation: Set security_gate: true in workflow invocation flags.
+       Pro detection: Check if packages/pro/workflows/security-gate.md exists.
+  -->
 
   ### Phase E — Finalization
   <!-- Condition: all waves complete (and revision loop complete or skipped) -->
