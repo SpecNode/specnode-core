@@ -27,6 +27,7 @@ allowed-tools:
 </capability>
 
 ## <execution_context>
+  WORKFLOWS: ["@specnode/workflows/brainstorm-session.md"]
   REFERENCES: ["@specnode/references/brainstorm-workspace-spec.md"]
 </execution_context>
 
@@ -123,6 +124,22 @@ allowed-tools:
      - /sn:brainstorm-add {name}      -- quick-capture a note
      - /sn:brainstorm-tree {name}     -- see the landscape
      ```
+
+  9. OPTIONAL PIPELINE DELEGATION:
+     IF running in YOLO mode (--yolo flag or autonomous context):
+       DELEGATE: @specnode/workflows/brainstorm-session.md
+       WITH: {
+         session_path: ".specnode/brainstorms/{name}/",
+         session_name: "{name}",
+         mode: "yolo",
+         exploration_mode: "broad",
+         objective: "{problem statement from PROBLEM.md step 6}"
+       }
+     IF Interactive mode:
+       Display: "Run full brainstorm pipeline? (Facilitator -> Evaluator -> Synthesizer)"
+       Options:
+         a. "Run pipeline" -> DELEGATE @specnode/workflows/brainstorm-session.md with mode: "interactive", exploration_mode: "broad"
+         b. "Skip" -> exit with current summary (default for backward compatibility)
 </logic>
 
 ## <contract_out>

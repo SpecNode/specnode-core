@@ -29,6 +29,7 @@ allowed-tools:
 </capability>
 
 ## <execution_context>
+  WORKFLOWS: ["@specnode/workflows/brainstorm-session.md"]
   REFERENCES: ["@specnode/references/brainstorm-workspace-spec.md"]
   NOTE: DiagramGenerator.ts is referenced as a Mermaid pattern reference only.
   The brainstorm commands do not import or call DiagramGenerator at runtime —
@@ -53,6 +54,12 @@ allowed-tools:
   5. Generate slug from the decision topic (kebab-case, max 40 chars).
 
   6. Read existing notes, research files, and analysis files to gather context for the decision.
+
+     NOTE: For sessions that completed the full brainstorm-session workflow pipeline,
+     the synthesis document at analysis/synthesis.md provides pre-organized themes
+     and ranked recommendations. If synthesis exists, incorporate its insights into
+     the decision context for richer evidence-backed options.
+     Reference: @specnode/workflows/brainstorm-session.md
 
   7. Build the decision record. Read all notes, research files, and analysis files. Identify evidence relevant to the decision topic. Generate at least 2 options with pros/cons derived from the evidence:
      a. **Context:** Summarize the situation requiring a decision, referencing specific notes by number.

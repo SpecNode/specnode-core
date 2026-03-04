@@ -34,6 +34,7 @@ allowed-tools:
 </capability>
 
 ## <execution_context>
+  WORKFLOWS: ["@specnode/workflows/brainstorm-session.md"]
   REFERENCES: ["@specnode/references/brainstorm-workspace-spec.md"]
 </execution_context>
 
@@ -58,6 +59,12 @@ allowed-tools:
      5. Impact/Effort Matrix (--impact-effort) -- Prioritize ideas by impact vs effort
      ```
      If running autonomously (YOLO mode) with no framework flag, select --swot and derive all four quadrants (Strengths, Weaknesses, Opportunities, Threats) from the union of all notes and research files. Each quadrant must have at least 2 entries. If the session has fewer than 3 notes AND no research files, display: 'Insufficient data for analysis. Add more notes or run research first.' and exit.
+
+     NOTE: For general idea evaluation without a specific analysis framework, the
+     brainstorm-session workflow's Phase B (Evaluation) provides structured
+     RECOMMEND/CONSIDER/DEFER/REJECT verdicts using the sn-brainstorm-evaluator
+     agent. This complements the 5 specific frameworks above.
+     Reference: @specnode/workflows/brainstorm-session.md
 
   5. Read ALL notes from notes/ directory and ALL research files from research/ directory. Analysis draws from BOTH sources per BRAIN-05.3.
 
