@@ -1,10 +1,10 @@
 ---
 name: conflict-resolution
-version: 1.0.0
-description: "Agent priority hierarchy and dispute resolution protocol for conflicting verdicts"
-domain: governance
-authority: "Priority ordering when agents disagree — which agent's verdict takes precedence"
-token-estimate: 900
+version: 1.1.0
+description: "Formal priority hierarchy for resolving inter-agent disagreements in multi-agent verification and execution pipelines"
+domain: pipeline
+authority: "Conflict resolution between agents, severity override rules, escalation protocol, AUTO_FIXABLE classification"
+token-estimate: 1000
 last-validated-with: "Claude Opus 4.6"
 ---
 
@@ -20,7 +20,7 @@ last-validated-with: "Claude Opus 4.6"
     "Iron Law definitions (see iron-laws.md)",
     "Verification swarm coordination mechanics (see Phase 50 workflow)"
   ]
-  CONSULT_WHEN: "Two agents produce conflicting verdicts about the same artifact, or a verification swarm coordinator needs to synthesize disagreeing worker outputs."
+  CONSULT_WHEN: "Two agents produce conflicting verdicts about the same artifact, or a verification swarm coordinator needs to synthesize disagreeing worker outputs, or the revision loop needs to classify issues as AUTO_FIXABLE vs MANUAL."
 </scope>
 
 ## <rules>
@@ -73,6 +73,34 @@ last-validated-with: "Claude Opus 4.6"
   3. If appeal has new evidence: verifier re-examines the specific criterion with new evidence
   4. If no new evidence: executor must revise and resubmit
   **Outcome:** Either executor fixes the issue or provides evidence that changes the verdict.
+
+  ### CR-PATTERN-3: Revision Loop AUTO_FIXABLE Classification
+  **Trigger:** execute-phase revision loop receives NEEDS_REVISION from verify-work workflow.
+  **Steps:**
+  1. For each FAIL/WARN item, classify as AUTO_FIXABLE or MANUAL.
+  2. AUTO_FIXABLE criteria (deterministic fix exists):
+     - Missing file that should exist (create it from plan spec)
+     - Wrong export name (rename it)
+     - Missing import statement (add it)
+     - Empty function body (fill from plan specification)
+     - Missing test assertion (add specific assertion)
+  3. MANUAL criteria (requires human judgment):
+     - Design flaw or wrong approach
+     - Missing functionality (not just missing file)
+     - Architecture issue requiring redesign
+     - HUMAN_DECISION items from verification
+     - Security concerns (per CR-5, always requires human review)
+  4. Apply CR-1 hierarchy: if a security agent flagged the issue, it is always MANUAL regardless of fix simplicity.
+  **Outcome:** Classified issue list ready for revision loop execution.
+
+  ### CR-PATTERN-4: Severity Disagreement Pessimistic Default
+  **Trigger:** Two verification workers assign different severity to the same finding.
+  **Steps:**
+  1. If either worker says FAIL: the finding is FAIL (pessimistic default per VERIFY-2)
+  2. If one says PASS and the other WARN: the finding is WARN (precautionary principle per VERIFY-3)
+  3. The higher-priority worker's evidence is cited as primary justification
+  4. Both workers' evidence is preserved in the merged report
+  **Outcome:** Single finding with the more severe classification, both evidence sets preserved.
 </patterns>
 
 ## <examples>
@@ -90,14 +118,19 @@ last-validated-with: "Claude Opus 4.6"
 ## <consumers>
   LOADED_BY: [
     {
-      file: "Phase 50 verification swarm coordinator workflow",
-      via: "<execution_context> REFERENCES",
-      uses: "CR-1 through CR-6 for synthesizing worker verdicts"
+      file: "agents/sn-verifier.md",
+      via: "<swarm_strategy> CONFLICT_RESOLUTION",
+      uses: "CR-1 through CR-6, CR-PATTERN-1 and CR-PATTERN-4 for synthesizing worker verdicts"
     },
     {
       file: "specnode/workflows/execute-phase.md",
-      via: "revision loop conflict handling",
-      uses: "CR-PATTERN-2 for executor-verifier disagreements"
+      via: "<context_load> REFERENCES",
+      uses: "CR-PATTERN-2 for executor-verifier disagreements, CR-PATTERN-3 for AUTO_FIXABLE classification in revision loop"
+    },
+    {
+      file: "specnode/workflows/verify-work.md",
+      via: "<context_load> REFERENCES",
+      uses: "CR-1 through CR-3 for severity resolution context"
     },
     {
       file: "specnode/references/iron-laws.md",
